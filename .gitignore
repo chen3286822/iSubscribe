@@ -1,0 +1,110 @@
+# ==============================================================================
+# iSubscribe Monorepo .gitignore
+# ==============================================================================
+
+# --- OS & Editors ---
+.DS_Store
+.AppleDouble
+.LSOverride
+Icon?
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+*.swp
+*.swo
+*~
+.idea/
+*.iml
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# --- Secrets & Local Env ---
+.env
+.env.*
+!.env.example
+jwt_secret*
+*.pem
+*.key
+*.crt
+*.p12
+*.mobileprovision
+
+# --- Go Server (server/) ---
+server/bin/
+server/data/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+coverage.txt
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# --- Flutter & Dart (app/) ---
+.dart_tool/
+.packages
+.pub-cache/
+.pub/
+app/build/
+app/.flutter-plugins
+app/.flutter-plugins-dependencies
+app/coverage/
+app/**/*.g.dart
+app/**/*.freezed.dart
+
+# Android (if enabled later)
+app/android/**/gradle-wrapper.jar
+app/android/.gradle/
+app/android/captures/
+app/android/gradlew
+app/android/gradlew.bat
+app/android/local.properties
+app/android/**/GeneratedPluginRegistrant.java
+
+# iOS & macOS
+**/ios/Pods/
+**/ios/.symlinks/
+**/ios/Flutter/ephemeral/
+**/ios/Flutter/Flutter.framework
+**/ios/Flutter/Flutter.podspec
+**/ios/Flutter/Generated.xcconfig
+**/ios/Flutter/app.flx
+**/ios/Flutter/app.zip
+**/ios/Flutter/flutter_assets/
+**/ios/Flutter/flutter_export_environment.sh
+**/ios/ServiceDefinitions.json
+**/ios/Runner/GeneratedPluginRegistrant.*
+**/macos/Flutter/ephemeral/
+**/macos/Flutter/GeneratedPluginRegistrant.swift
+**/Pods/
+*.xcodeproj/project.xcworkspace/
+*.xcodeproj/xcuserdata/
+*.xcworkspace/xcuserdata/
+*.mode1v3
+*.mode2v3
+*.perspectivev3
+*.pbxuser
+*.ipa
+*.app
+*.dSYM.zip
+*.dSYM
+
+# Windows
+**/windows/flutter/ephemeral/
+**/windows/flutter/generated_plugin_registrant.*
+
+# Linux (if enabled later)
+**/linux/flutter/ephemeral/
+**/linux/flutter/generated_plugin_registrant.*
+
+# --- Logs & Temp ---
+*.log
+tmp/
+temp/

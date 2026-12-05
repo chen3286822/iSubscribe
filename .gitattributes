@@ -1,0 +1,62 @@
+# ==============================================================================
+# iSubscribe .gitattributes
+# ==============================================================================
+
+# Auto-detect text files and normalize to LF in repo
+* text=auto eol=lf
+
+# Source code & config (LF)
+*.go         text eol=lf
+*.mod        text eol=lf
+*.sum        text eol=lf
+*.dart       text eol=lf
+*.arb        text eol=lf
+*.yaml       text eol=lf
+*.yml        text eol=lf
+*.json       text eol=lf
+*.sql        text eol=lf
+*.md         text eol=lf
+*.sh         text eol=lf
+Dockerfile   text eol=lf
+Makefile     text eol=lf
+.gitignore   text eol=lf
+.gitattributes text eol=lf
+
+# Apple / Xcode project files
+*.swift      text eol=lf
+*.h          text eol=lf
+*.m          text eol=lf
+*.mm         text eol=lf
+*.plist      text eol=lf
+*.pbxproj    text eol=lf
+*.xcconfig   text eol=lf
+*.entitlements text eol=lf
+*.storyboard text eol=lf
+*.xib        text eol=lf
+Podfile      text eol=lf
+
+# Windows scripts & project files (CRLF)
+*.ps1        text eol=crlf
+*.bat        text eol=crlf
+*.cmd        text eol=crlf
+*.rc         text eol=crlf
+*.sln        text eol=crlf
+*.vcxproj    text eol=crlf
+*.filters    text eol=crlf
+
+# Binary files
+*.png        binary
+*.jpg        binary
+*.jpeg       binary
+*.webp       binary
+*.gif        binary
+*.ico        binary
+*.icns       binary
+*.db         binary
+*.sqlite     binary
+*.pdf        binary
+*.ttf        binary
+*.otf        binary
+*.woff       binary
+*.woff2      binary
+*.zip        binary
