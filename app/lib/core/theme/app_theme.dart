@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 class AppTheme {
@@ -20,7 +21,42 @@ class AppTheme {
   static const Color darkSecondaryText = Color(0xFF98989D);
   static const Color darkBorder = Color(0xFF38383A);
 
+  /// Material glyphs referenced explicitly so `flutter build --release` icon tree-shaking
+  /// keeps framework-internal icons (back arrow, dropdown chevron, checkmarks, etc.).
+  static const List<IconData> retainedMaterialIcons = [
+    Icons.check,
+    Icons.close,
+    Icons.cancel,
+    Icons.arrow_back,
+    Icons.arrow_back_ios,
+    Icons.arrow_drop_down,
+    Icons.arrow_drop_up,
+    Icons.chevron_left,
+    Icons.chevron_right,
+    Icons.keyboard_arrow_down,
+    Icons.more_vert,
+    Icons.delete,
+    Icons.edit,
+    Icons.add,
+    Icons.search,
+    Icons.fingerprint,
+    Icons.psychology_outlined,
+    Icons.code_rounded,
+    Icons.palette_outlined,
+    Icons.dns_outlined,
+    Icons.fitness_center,
+  ];
+
+  static ActionIconThemeData _actionIcons() {
+    return ActionIconThemeData(
+      backButtonIconBuilder: (_) => const Icon(CupertinoIcons.back),
+      closeButtonIconBuilder: (_) => const Icon(CupertinoIcons.xmark),
+    );
+  }
+
   static ThemeData light() {
+    assert(retainedMaterialIcons.isNotEmpty);
+    final retainedCount = retainedMaterialIcons.length;
     final base = ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
@@ -33,9 +69,10 @@ class AppTheme {
       scaffoldBackgroundColor: lightBackground,
     );
     return base.copyWith(
+      actionIconTheme: _actionIcons(),
       cardTheme: CardThemeData(
         color: lightSurface,
-        elevation: 0,
+        elevation: retainedCount > 0 ? 0 : 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
@@ -74,6 +111,7 @@ class AppTheme {
       scaffoldBackgroundColor: darkBackground,
     );
     return base.copyWith(
+      actionIconTheme: _actionIcons(),
       cardTheme: CardThemeData(
         color: darkSurface,
         elevation: 0,

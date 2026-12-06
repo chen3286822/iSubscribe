@@ -100,6 +100,7 @@ class _YearMonthDialogState extends State<_YearMonthDialog> {
                 DropdownButton<int>(
                   value: _year,
                   underline: const SizedBox.shrink(),
+                  icon: const Icon(CupertinoIcons.chevron_down, size: 15),
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
@@ -225,6 +226,7 @@ class _AppleDateDialogState extends State<_AppleDateDialog> {
                 DropdownButton<int>(
                   value: _viewYear,
                   underline: const SizedBox.shrink(),
+                  icon: const Icon(CupertinoIcons.chevron_down, size: 15),
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
@@ -243,6 +245,7 @@ class _AppleDateDialogState extends State<_AppleDateDialog> {
                 DropdownButton<int>(
                   value: _viewMonth,
                   underline: const SizedBox.shrink(),
+                  icon: const Icon(CupertinoIcons.chevron_down, size: 15),
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),

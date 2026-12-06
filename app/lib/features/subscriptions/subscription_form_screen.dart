@@ -43,6 +43,7 @@ class _SubscriptionFormScreenState
   final _myShareCtrl = TextEditingController();
   final _urlCtrl = TextEditingController();
   final _notesCtrl = TextEditingController();
+  final _presetScrollCtrl = ScrollController();
 
   String _iconName = 'credit_card';
   String? _iconUrl;
@@ -67,7 +68,7 @@ class _SubscriptionFormScreenState
 
   int? _existingCreatedMs;
   bool _loadingExisting = false;
-  List<ServicePreset> _presets = const [];
+  List<ServicePreset> _presets = PresetRepository.builtInPresets;
 
   @override
   void initState() {
@@ -79,8 +80,8 @@ class _SubscriptionFormScreenState
     );
     _cycleCountCtrl.addListener(_recomputeNextBillingIfAuto);
     PresetRepository.loadAll().then((list) {
-      if (mounted) setState(() => _presets = list);
-    });
+      if (mounted && list.isNotEmpty) setState(() => _presets = list);
+    }).catchError((_) {});
     if (widget.subscriptionId != null) {
       _nextBillingManuallyEdited = true;
       _loadExisting();
@@ -153,6 +154,7 @@ class _SubscriptionFormScreenState
   @override
   void dispose() {
     _cycleCountCtrl.removeListener(_recomputeNextBillingIfAuto);
+    _presetScrollCtrl.dispose();
     _nameCtrl.dispose();
     _priceCtrl.dispose();
     _renewalPriceCtrl.dispose();
@@ -218,56 +220,124 @@ class _SubscriptionFormScreenState
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
                 children: [
-                  if (widget.subscriptionId == null && _presets.isNotEmpty) ...[
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          l10n.choosePreset,
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleSmall
-                              ?.copyWith(fontWeight: FontWeight.w700),
-                        ),
-                        TextButton(
-                          onPressed: () => _openPresetSheet(context, l10n, cats),
-                          child: Text(l10n.allPresets),
-                        ),
-                      ],
-                    ),
-                    SizedBox(
-                      height: 88,
-                      child: ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        itemCount: _presets.take(16).length,
-                        separatorBuilder: (_, _) => const SizedBox(width: 10),
-                        itemBuilder: (ctx, i) {
-                          final p = _presets[i];
-                          return InkWell(
-                            borderRadius: BorderRadius.circular(14),
-                            onTap: () => _applyPreset(p, cats),
-                            child: SizedBox(
-                              width: 74,
-                              child: Column(
-                                children: [
-                                  BrandSquircle(
-                                    iconName: p.icon,
-                                    brandColorHex: p.color,
-                                    serviceUrl: p.url,
-                                    size: 48,
+                  if (widget.subscriptionId == null) ...[
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                const Icon(
+                                  CupertinoIcons.sparkles,
+                                  size: 16,
+                                  color: AppTheme.appleBlue,
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    l10n.choosePreset,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleSmall
+                                        ?.copyWith(fontWeight: FontWeight.w700),
                                   ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    p.name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(fontSize: 11),
+                                ),
+                                IconButton(
+                                  visualDensity: VisualDensity.compact,
+                                  icon: const Icon(
+                                    CupertinoIcons.chevron_left,
+                                    size: 16,
                                   ),
-                                ],
+                                  onPressed: () {
+                                    if (_presetScrollCtrl.hasClients) {
+                                      _presetScrollCtrl.animateTo(
+                                        (_presetScrollCtrl.offset - 220)
+                                            .clamp(
+                                          0.0,
+                                          _presetScrollCtrl
+                                              .position.maxScrollExtent,
+                                        ),
+                                        duration:
+                                            const Duration(milliseconds: 220),
+                                        curve: Curves.easeOut,
+                                      );
+                                    }
+                                  },
+                                ),
+                                IconButton(
+                                  visualDensity: VisualDensity.compact,
+                                  icon: const Icon(
+                                    CupertinoIcons.chevron_right,
+                                    size: 16,
+                                  ),
+                                  onPressed: () {
+                                    if (_presetScrollCtrl.hasClients) {
+                                      _presetScrollCtrl.animateTo(
+                                        (_presetScrollCtrl.offset + 220)
+                                            .clamp(
+                                          0.0,
+                                          _presetScrollCtrl
+                                              .position.maxScrollExtent,
+                                        ),
+                                        duration:
+                                            const Duration(milliseconds: 220),
+                                        curve: Curves.easeOut,
+                                      );
+                                    }
+                                  },
+                                ),
+                                TextButton(
+                                  onPressed: () =>
+                                      _openPresetSheet(context, l10n, cats),
+                                  child: Text(
+                                    '${l10n.allPresets} (${_presets.length})',
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            SizedBox(
+                              height: 84,
+                              child: ListView.separated(
+                                controller: _presetScrollCtrl,
+                                scrollDirection: Axis.horizontal,
+                                itemCount: _presets.length,
+                                separatorBuilder: (_, _) =>
+                                    const SizedBox(width: 10),
+                                itemBuilder: (ctx, i) {
+                                  final p = _presets[i];
+                                  return InkWell(
+                                    borderRadius: BorderRadius.circular(14),
+                                    onTap: () => _applyPreset(p, cats),
+                                    child: SizedBox(
+                                      width: 74,
+                                      child: Column(
+                                        children: [
+                                          BrandSquircle(
+                                            iconName: p.icon,
+                                            brandColorHex: p.color,
+                                            serviceUrl: p.url,
+                                            size: 48,
+                                          ),
+                                          const SizedBox(height: 6),
+                                          Text(
+                                            p.name,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style:
+                                                const TextStyle(fontSize: 11),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  );
+                                },
                               ),
                             ),
-                          );
-                        },
+                          ],
+                        ),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -303,6 +373,7 @@ class _SubscriptionFormScreenState
                           ),
                           const SizedBox(height: 14),
                           SegmentedButton<String>(
+                            showSelectedIcon: false,
                             segments: [
                               ButtonSegment(
                                 value: 'recurring',
@@ -350,6 +421,10 @@ class _SubscriptionFormScreenState
                                 flex: 2,
                                 child: DropdownButtonFormField<String>(
                                   isExpanded: true,
+                                  icon: const Icon(
+                                    CupertinoIcons.chevron_down,
+                                    size: 16,
+                                  ),
                                   initialValue: CurrencyConverter
                                           .defaultFallbackUsdRates
                                           .containsKey(_currency)
@@ -421,6 +496,10 @@ class _SubscriptionFormScreenState
                                   flex: 2,
                                   child: DropdownButtonFormField<String>(
                                     initialValue: _cycleUnit,
+                                    icon: const Icon(
+                                      CupertinoIcons.chevron_down,
+                                      size: 16,
+                                    ),
                                     decoration: InputDecoration(
                                       labelText: l10n.cycleUnitLabel,
                                     ),
@@ -452,6 +531,7 @@ class _SubscriptionFormScreenState
                             ),
                             const SizedBox(height: 14),
                             SegmentedButton<String>(
+                              showSelectedIcon: false,
                               segments: [
                                 ButtonSegment(
                                   value: 'auto',
@@ -626,6 +706,10 @@ class _SubscriptionFormScreenState
                             initialValue: cats.any((c) => c.id == _categoryId)
                                 ? _categoryId
                                 : null,
+                            icon: const Icon(
+                              CupertinoIcons.chevron_down,
+                              size: 16,
+                            ),
                             decoration:
                                 InputDecoration(labelText: l10n.categoryLabel),
                             items: [
@@ -648,6 +732,10 @@ class _SubscriptionFormScreenState
                                 methods.any((m) => m.id == _paymentMethodId)
                                     ? _paymentMethodId
                                     : null,
+                            icon: const Icon(
+                              CupertinoIcons.chevron_down,
+                              size: 16,
+                            ),
                             decoration: InputDecoration(
                               labelText: l10n.paymentMethodLabel,
                             ),
@@ -758,23 +846,25 @@ class _SubscriptionFormScreenState
     List<Category> cats,
   ) async {
     var query = '';
+    String? selectedCat;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheetState) {
           final items = _presets.where((p) {
+            if (selectedCat != null && p.category != selectedCat) return false;
             if (query.trim().isEmpty) return true;
             return p.name.toLowerCase().contains(query.toLowerCase()) ||
                 p.key.toLowerCase().contains(query.toLowerCase());
           }).toList();
           return DraggableScrollableSheet(
             expand: false,
-            initialChildSize: 0.78,
+            initialChildSize: 0.82,
             builder: (ctx, scrollCtrl) => Column(
               children: [
                 Padding(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
                   child: TextField(
                     decoration: InputDecoration(
                       prefixIcon: const Icon(CupertinoIcons.search),
@@ -783,6 +873,40 @@ class _SubscriptionFormScreenState
                     onChanged: (v) => setSheetState(() => query = v),
                   ),
                 ),
+                SizedBox(
+                  height: 38,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ChoiceChip(
+                          label: Text(l10n.allFilter),
+                          showCheckmark: false,
+                          selected: selectedCat == null,
+                          onSelected: (_) =>
+                              setSheetState(() => selectedCat = null),
+                        ),
+                      ),
+                      for (final c in cats)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: ChoiceChip(
+                            label: Text(c.name),
+                            showCheckmark: false,
+                            selected:
+                                selectedCat == c.id.replaceFirst('cat-', ''),
+                            onSelected: (_) => setSheetState(() {
+                              final key = c.id.replaceFirst('cat-', '');
+                              selectedCat = selectedCat == key ? null : key;
+                            }),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 6),
                 Expanded(
                   child: GridView.builder(
                     controller: scrollCtrl,
@@ -998,7 +1122,7 @@ class _DatePickerRow extends StatelessWidget {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (trailingAction != null) trailingAction!,
+          ?trailingAction,
           Text(
             text,
             style: const TextStyle(

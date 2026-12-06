@@ -89,7 +89,7 @@ class BrandIconCache {
     }
 
     final candidates = <String>[
-      if (explicitUrl != null) explicitUrl,
+      ?explicitUrl,
       if (domain != null) ...[
         'https://favicon.im/$domain?larger=true',
         'https://$domain/apple-touch-icon.png',

@@ -1097,6 +1097,24 @@ abstract class AppLocalizations {
   /// **'添加付款方式'**
   String get addPaymentMethod;
 
+  /// No description provided for @manageCategories.
+  ///
+  /// In zh, this message translates to:
+  /// **'分类管理'**
+  String get manageCategories;
+
+  /// No description provided for @managePaymentMethods.
+  ///
+  /// In zh, this message translates to:
+  /// **'付款方式管理'**
+  String get managePaymentMethods;
+
+  /// No description provided for @addCategory.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加分类'**
+  String get addCategory;
+
   /// No description provided for @paymentMethodTypeLabel.
   ///
   /// In zh, this message translates to:

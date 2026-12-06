@@ -150,6 +150,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   trailing: DropdownButton<String>(
                     value: settings?.baseCurrency ?? 'CNY',
                     underline: const SizedBox.shrink(),
+                    icon: const Icon(CupertinoIcons.chevron_down, size: 16),
                     items: CurrencyConverter.defaultFallbackUsdRates.keys
                         .map(
                           (c) => DropdownMenuItem(
@@ -216,13 +217,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
           const SizedBox(height: 18),
 
-          // 3. Categories & Payment Methods
+          // 3. Categories & Payment Methods (2 separate entries)
           _SectionTitle(l10n.categoriesAndPayments),
           Card(
-            child: ListTile(
-              title: Text(l10n.categoriesAndPayments),
-              trailing: const Icon(CupertinoIcons.chevron_right, size: 16),
-              onTap: () => _manageCategoriesPaymentsSheet(context, l10n),
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(CupertinoIcons.folder),
+                  title: Text(l10n.manageCategories),
+                  trailing: const Icon(CupertinoIcons.chevron_right, size: 16),
+                  onTap: () => _openCategoriesSheet(context, l10n),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(CupertinoIcons.creditcard),
+                  title: Text(l10n.managePaymentMethods),
+                  trailing: const Icon(CupertinoIcons.chevron_right, size: 16),
+                  onTap: () => _openPaymentMethodsSheet(context, l10n),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 18),
@@ -301,6 +314,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   trailing: DropdownButton<ThemeMode>(
                     value: themeMode,
                     underline: const SizedBox.shrink(),
+                    icon: const Icon(CupertinoIcons.chevron_down, size: 16),
                     items: [
                       DropdownMenuItem(
                         value: ThemeMode.system,
@@ -328,6 +342,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   trailing: DropdownButton<String>(
                     value: locale.languageCode,
                     underline: const SizedBox.shrink(),
+                    icon: const Icon(CupertinoIcons.chevron_down, size: 16),
                     items: [
                       DropdownMenuItem(value: 'zh', child: Text(l10n.langZh)),
                       DropdownMenuItem(value: 'en', child: Text(l10n.langEn)),
@@ -483,6 +498,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
             const SizedBox(width: 10),
             SegmentedButton<bool>(
+              showSelectedIcon: false,
               segments: [
                 ButtonSegment(value: false, label: Text(l10n.login)),
                 ButtonSegment(value: true, label: Text(l10n.register)),
@@ -669,11 +685,102 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
-  Future<void> _manageCategoriesPaymentsSheet(
+  Future<void> _openCategoriesSheet(
     BuildContext context,
     AppLocalizations l10n,
   ) async {
     final nameCtrl = TextEditingController();
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => Consumer(
+        builder: (ctx, sheetRef, _) {
+          final cats =
+              sheetRef.watch(categoriesStreamProvider).asData?.value ?? [];
+          return DraggableScrollableSheet(
+            expand: false,
+            initialChildSize: 0.72,
+            builder: (_, scrollCtrl) => ListView(
+              controller: scrollCtrl,
+              padding: const EdgeInsets.all(16),
+              children: [
+                Text(
+                  l10n.manageCategories,
+                  style: Theme.of(context)
+                      .textTheme
+                      .titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: nameCtrl,
+                        decoration:
+                            InputDecoration(labelText: l10n.categoryLabel),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton(
+                      onPressed: () async {
+                        final name = nameCtrl.text.trim();
+                        if (name.isEmpty) return;
+                        final now = DateTime.now().millisecondsSinceEpoch;
+                        await sheetRef
+                            .read(appDatabaseProvider)
+                            .upsertCategory(
+                              CategoriesCompanion.insert(
+                                id: const Uuid().v4(),
+                                name: name,
+                                createdAtMs: now,
+                                updatedAtMs: now,
+                                isDirty: const Value(true),
+                              ),
+                            );
+                        nameCtrl.clear();
+                        sheetRef
+                            .read(syncControllerProvider.notifier)
+                            .scheduleSyncAfterMutation();
+                      },
+                      child: Text('+ ${l10n.addCategory}'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                ...cats.map(
+                  (c) => ListTile(
+                    dense: true,
+                    leading: CircleAvatar(
+                      radius: 6,
+                      backgroundColor: AppTheme.parseHexColor(c.color),
+                    ),
+                    title: Text(c.name),
+                    trailing: IconButton(
+                      icon: const Icon(CupertinoIcons.trash, size: 18),
+                      onPressed: () async {
+                        await sheetRef
+                            .read(appDatabaseProvider)
+                            .softDeleteCategory(c.id);
+                        sheetRef
+                            .read(syncControllerProvider.notifier)
+                            .scheduleSyncAfterMutation();
+                      },
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _openPaymentMethodsSheet(
+    BuildContext context,
+    AppLocalizations l10n,
+  ) async {
     final pmNameCtrl = TextEditingController();
     var pmType = 'apple_balance';
     await showModalBottomSheet<void>(
@@ -682,78 +789,24 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheetState) => Consumer(
           builder: (ctx, sheetRef, _) {
-            final cats =
-                sheetRef.watch(categoriesStreamProvider).asData?.value ?? [];
             final methods =
                 sheetRef.watch(paymentMethodsStreamProvider).asData?.value ??
                     [];
             return DraggableScrollableSheet(
               expand: false,
-              initialChildSize: 0.78,
+              initialChildSize: 0.72,
               builder: (_, scrollCtrl) => ListView(
                 controller: scrollCtrl,
                 padding: const EdgeInsets.all(16),
                 children: [
                   Text(
-                    l10n.categoriesAndPayments,
+                    l10n.managePaymentMethods,
                     style: Theme.of(context)
                         .textTheme
                         .titleMedium
                         ?.copyWith(fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: nameCtrl,
-                          decoration:
-                              InputDecoration(labelText: l10n.categoryLabel),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      FilledButton(
-                        onPressed: () async {
-                          final name = nameCtrl.text.trim();
-                          if (name.isEmpty) return;
-                          final now = DateTime.now().millisecondsSinceEpoch;
-                          await sheetRef.read(appDatabaseProvider).upsertCategory(
-                                CategoriesCompanion.insert(
-                                  id: const Uuid().v4(),
-                                  name: name,
-                                  createdAtMs: now,
-                                  updatedAtMs: now,
-                                  isDirty: const Value(true),
-                                ),
-                              );
-                          nameCtrl.clear();
-                          sheetRef
-                              .read(syncControllerProvider.notifier)
-                              .scheduleSyncAfterMutation();
-                        },
-                        child: Text('+ ${l10n.categoryLabel}'),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  ...cats.map(
-                    (c) => ListTile(
-                      dense: true,
-                      title: Text(c.name),
-                      trailing: IconButton(
-                        icon: const Icon(CupertinoIcons.trash, size: 18),
-                        onPressed: () async {
-                          await sheetRef
-                              .read(appDatabaseProvider)
-                              .softDeleteCategory(c.id);
-                          sheetRef
-                              .read(syncControllerProvider.notifier)
-                              .scheduleSyncAfterMutation();
-                        },
-                      ),
-                    ),
-                  ),
-                  const Divider(height: 24),
                   Row(
                     children: [
                       Expanded(
@@ -771,6 +824,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         child: DropdownButtonFormField<String>(
                           isExpanded: true,
                           initialValue: pmType,
+                          icon: const Icon(
+                            CupertinoIcons.chevron_down,
+                            size: 16,
+                          ),
                           decoration: InputDecoration(
                             labelText: l10n.paymentMethodTypeLabel,
                           ),
@@ -844,6 +901,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ...methods.map(
                     (m) => ListTile(
                       dense: true,
+                      leading: CircleAvatar(
+                        radius: 6,
+                        backgroundColor: AppTheme.parseHexColor(m.color),
+                      ),
                       title: Text(m.name),
                       subtitle: Text(m.type),
                       trailing: IconButton(

@@ -529,6 +529,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get addPaymentMethod => '添加付款方式';
 
   @override
+  String get manageCategories => '分类管理';
+
+  @override
+  String get managePaymentMethods => '付款方式管理';
+
+  @override
+  String get addCategory => '添加分类';
+
+  @override
   String get paymentMethodTypeLabel => '付款方式类型';
 
   @override

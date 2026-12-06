@@ -538,6 +538,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get addPaymentMethod => 'Add Payment Method';
 
   @override
+  String get manageCategories => 'Manage Categories';
+
+  @override
+  String get managePaymentMethods => 'Manage Payment Methods';
+
+  @override
+  String get addCategory => 'Add Category';
+
+  @override
   String get paymentMethodTypeLabel => 'Payment Type';
 
   @override
