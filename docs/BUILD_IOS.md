@@ -29,6 +29,8 @@
    git clone https://github.com/chen3286822/iSubscribe.git
    cd iSubscribe/app
    flutter pub get
+   flutter gen-l10n
+   dart run build_runner build --delete-conflicting-outputs
    ```
 2. 用 Xcode 打开 iOS 工程：
    ```bash

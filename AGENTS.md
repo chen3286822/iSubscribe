@@ -58,7 +58,8 @@ app/                    # Flutter 全端客户端（目标平台：ios, windows,
 - **避免中文用户名路径污染**：若本机用户目录包含非 ASCII 字符（例如 `C:\Users\陈飞飞`），Go 与 Flutter 工具链及包缓存应安装并配置到纯英文目录（推荐 `E:\Dev\`）：
   - `GOROOT=E:\Dev\go`、`GOPATH=E:\Dev\gopath`、`GOCACHE=E:\Dev\gocache`
   - `FLUTTER_ROOT=E:\Dev\flutter`、`PUB_CACHE=E:\Dev\pub-cache`
-- Windows 原生构建依赖 Visual Studio 2022（含 VC++ x86/x64 工具链与 CMake）。
+  - `TEMP=E:\Dev\tmp`、`TMP=E:\Dev\tmp`（防止 `dart run build_runner` 编译 AOT builder 时因系统临时目录含中文路径报错）
+- Windows 原生构建依赖 Visual Studio 2022（含 VC++ x86/x64 工具链与 CMake），且编译含原生插件的 Windows 应用需开启系统「开发人员模式」。
 
 ---
 

@@ -4,7 +4,7 @@
 **本地优先、全端同步的个人订阅与扣费管理应用（支持纯离线使用 & 可选 NAS 自托管同步）**
 
 > [!NOTE]
-> 本仓库目前已完成架构设计、视觉概念预览与项目文档初始化，即将进入 **Phase 1（MVP 核心闭环）** 编码阶段。
+> **Phase 1（MVP 核心闭环）已完成实现！** 服务端（Go + SQLite）与全端客户端（Flutter `ios` / `windows` / `macos`）已全部就绪并配备单元测试，可立即部署到 NAS 或本地离线体验。
 
 ---
 
@@ -115,9 +115,39 @@ iSubscribe/
 
 | 阶段 | 核心交付内容 | 状态 |
 | :--- | :--- | :---: |
-| **Phase 1: MVP 核心闭环** | 完整 6 表数据模型、Go + SQLite 服务端（鉴权/增量同步/汇率/ICS/Docker）、Flutter 全端客户端（纯离线默认、NAS 同步、50+ 预设、财务引擎、本地通知、JSON/CSV 导入导出、深浅色与中英双语） | 🚧 即将开始 |
+| **Phase 1: MVP 核心闭环** | 完整 6 表数据模型、Go + SQLite 服务端（鉴权/增量同步/汇率/ICS/Docker）、Flutter 全端客户端（纯离线默认、NAS 同步、50+ 预设、财务引擎、本地通知、JSON/CSV 导入导出、深浅色与中英双语） | ✅ 已完成 |
 | **Phase 2: 全渠道推送与生态** | NAS 服务端推送引擎（Bark / Webhook / SMTP 邮件）、客户端 WebDAV 同步适配器、iOS 桌面小组件 | 📅 计划中 |
 | **Phase 3: 智能半自动录入** | AI 扣费截图/短信文本识别预填（OpenAI 兼容接口）、NAS IMAP 邮箱账单扫描与草稿箱确认 | 📅 计划中 |
+
+---
+
+## 快速开始
+
+### 1. 部署 NAS 服务端 (`server/`)
+
+```bash
+cd server
+docker compose up -d
+```
+
+或本地源码运行：
+
+```bash
+cd server
+go test -v ./...
+go run ./cmd/server
+```
+
+### 2. 运行 Flutter 客户端 (`app/`)
+
+```bash
+cd app
+flutter pub get
+flutter gen-l10n
+dart run build_runner build --delete-conflicting-outputs
+flutter test
+flutter run -d windows   # 或在 macOS 上运行 -d macos / -d ios
+```
 
 ---
 
