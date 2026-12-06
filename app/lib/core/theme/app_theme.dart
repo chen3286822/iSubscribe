@@ -1,8 +1,15 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/material.dart';
 
 class AppTheme {
   const AppTheme._();
+
+  static const String windowsFontFamily = 'Inter';
+  static const List<String> windowsFontFallback = [
+    'Microsoft YaHei UI',
+    'Microsoft YaHei',
+  ];
 
   static const Color appleBlue = Color(0xFF007AFF);
   static const Color appleBlueDark = Color(0xFF0A84FF);
@@ -54,12 +61,46 @@ class AppTheme {
     );
   }
 
-  static ThemeData light() {
+  static TextStyle? _withTabular(TextStyle? style) {
+    if (style == null) return null;
+    final existing = style.fontFeatures ?? const <FontFeature>[];
+    if (existing.contains(const FontFeature.tabularFigures())) {
+      return style;
+    }
+    return style.copyWith(
+      fontFeatures: [...existing, const FontFeature.tabularFigures()],
+    );
+  }
+
+  static TextTheme _withTabularFigures(TextTheme theme) {
+    return theme.copyWith(
+      displayLarge: _withTabular(theme.displayLarge),
+      displayMedium: _withTabular(theme.displayMedium),
+      displaySmall: _withTabular(theme.displaySmall),
+      headlineLarge: _withTabular(theme.headlineLarge),
+      headlineMedium: _withTabular(theme.headlineMedium),
+      headlineSmall: _withTabular(theme.headlineSmall),
+      titleLarge: _withTabular(theme.titleLarge),
+      titleMedium: _withTabular(theme.titleMedium),
+      titleSmall: _withTabular(theme.titleSmall),
+      bodyLarge: _withTabular(theme.bodyLarge),
+      bodyMedium: _withTabular(theme.bodyMedium),
+      bodySmall: _withTabular(theme.bodySmall),
+      labelLarge: _withTabular(theme.labelLarge),
+      labelMedium: _withTabular(theme.labelMedium),
+      labelSmall: _withTabular(theme.labelSmall),
+    );
+  }
+
+  static ThemeData light({TargetPlatform? platform}) {
     assert(retainedMaterialIcons.isNotEmpty);
     final retainedCount = retainedMaterialIcons.length;
+    final useWindowsFont = (platform ?? defaultTargetPlatform) == TargetPlatform.windows;
     final base = ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
+      fontFamily: useWindowsFont ? windowsFontFamily : null,
+      fontFamilyFallback: useWindowsFont ? windowsFontFallback : null,
       colorScheme: ColorScheme.fromSeed(
         seedColor: appleBlue,
         brightness: Brightness.light,
@@ -69,6 +110,8 @@ class AppTheme {
       scaffoldBackgroundColor: lightBackground,
     );
     return base.copyWith(
+      textTheme: _withTabularFigures(base.textTheme),
+      primaryTextTheme: _withTabularFigures(base.primaryTextTheme),
       actionIconTheme: _actionIcons(),
       cardTheme: CardThemeData(
         color: lightSurface,
@@ -98,10 +141,13 @@ class AppTheme {
     );
   }
 
-  static ThemeData dark() {
+  static ThemeData dark({TargetPlatform? platform}) {
+    final useWindowsFont = (platform ?? defaultTargetPlatform) == TargetPlatform.windows;
     final base = ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
+      fontFamily: useWindowsFont ? windowsFontFamily : null,
+      fontFamilyFallback: useWindowsFont ? windowsFontFallback : null,
       colorScheme: ColorScheme.fromSeed(
         seedColor: appleBlueDark,
         brightness: Brightness.dark,
@@ -111,6 +157,8 @@ class AppTheme {
       scaffoldBackgroundColor: darkBackground,
     );
     return base.copyWith(
+      textTheme: _withTabularFigures(base.textTheme),
+      primaryTextTheme: _withTabularFigures(base.primaryTextTheme),
       actionIconTheme: _actionIcons(),
       cardTheme: CardThemeData(
         color: darkSurface,
