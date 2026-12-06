@@ -12,6 +12,8 @@ import (
 	"github.com/chen3286822/iSubscribe/server/internal/auth"
 	"github.com/chen3286822/iSubscribe/server/internal/db"
 	"github.com/chen3286822/iSubscribe/server/internal/ics"
+	"github.com/chen3286822/iSubscribe/server/internal/imapscan"
+	"github.com/chen3286822/iSubscribe/server/internal/notifier"
 	"github.com/chen3286822/iSubscribe/server/internal/rates"
 	syncpkg "github.com/chen3286822/iSubscribe/server/internal/sync"
 )
@@ -23,12 +25,14 @@ func TestEndToEndRouterFlow(t *testing.T) {
 	}
 	defer func() { _ = conn.Close() }()
 
-	authSvc := auth.NewService(conn, "e2e-test-secret-key-minimum-32-chars", true, "1.0.0-e2e")
+	authSvc := auth.NewService(conn, "e2e-test-secret-key-minimum-32-chars", true, "2.0.0-e2e")
 	syncSvc := syncpkg.NewService(conn)
 	ratesSvc := rates.NewService(conn, "", 12)
 	icsSvc := ics.NewService(conn)
+	notifierSvc := notifier.NewService(conn, 60)
+	imapSvc := imapscan.NewService(conn, 15)
 
-	srv := httptest.NewServer(NewRouter(authSvc, syncSvc, ratesSvc, icsSvc))
+	srv := httptest.NewServer(NewRouter(authSvc, syncSvc, ratesSvc, icsSvc, notifierSvc, imapSvc))
 	defer srv.Close()
 
 	// 1. Health check
@@ -93,4 +97,57 @@ func TestEndToEndRouterFlow(t *testing.T) {
 	if !strings.Contains(icsBuf.String(), "iCloud+") {
 		t.Fatalf("expected iCloud+ in ICS feed, got:\n%s", icsBuf.String())
 	}
+
+	// 7. Notifier CRUD + test push via local mock webhook
+	hookCalled := false
+	hookSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hookCalled = true
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer hookSrv.Close()
+
+	chReq, _ := http.NewRequest(
+		http.MethodPost,
+		srv.URL+"/api/v1/notifiers",
+		bytes.NewBufferString(`{"type":"webhook","name":"E2E Hook","config":{"url":"`+hookSrv.URL+`","preset":"generic"}}`),
+	)
+	chReq.Header.Set("Authorization", "Bearer "+regData.Token)
+	chReq.Header.Set("Content-Type", "application/json")
+	chRes, err := http.DefaultClient.Do(chReq)
+	if err != nil || chRes.StatusCode != http.StatusCreated {
+		t.Fatalf("create notifier failed: err=%v res=%v", err, chRes)
+	}
+	var chDTO notifier.ChannelDTO
+	_ = json.NewDecoder(chRes.Body).Decode(&chDTO)
+	_ = chRes.Body.Close()
+
+	testReq, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/v1/notifiers/"+chDTO.ID+"/test", nil)
+	testReq.Header.Set("Authorization", "Bearer "+regData.Token)
+	testRes, err := http.DefaultClient.Do(testReq)
+	if err != nil || testRes.StatusCode != http.StatusOK || !hookCalled {
+		t.Fatalf("test notifier failed: err=%v res=%v hookCalled=%v", err, testRes, hookCalled)
+	}
+	_ = testRes.Body.Close()
+
+	// 8. IMAP config save + drafts list
+	imapReq, _ := http.NewRequest(
+		http.MethodPut,
+		srv.URL+"/api/v1/imap/config",
+		bytes.NewBufferString(`{"enabled":false,"host":"imap.qq.com","port":993,"username":"demo@qq.com","password":"secret","use_tls":true,"mailbox":"INBOX"}`),
+	)
+	imapReq.Header.Set("Authorization", "Bearer "+regData.Token)
+	imapReq.Header.Set("Content-Type", "application/json")
+	imapRes, err := http.DefaultClient.Do(imapReq)
+	if err != nil || imapRes.StatusCode != http.StatusOK {
+		t.Fatalf("save imap config failed: err=%v res=%v", err, imapRes)
+	}
+	_ = imapRes.Body.Close()
+
+	draftReq, _ := http.NewRequest(http.MethodGet, srv.URL+"/api/v1/drafts?status=pending", nil)
+	draftReq.Header.Set("Authorization", "Bearer "+regData.Token)
+	draftRes, err := http.DefaultClient.Do(draftReq)
+	if err != nil || draftRes.StatusCode != http.StatusOK {
+		t.Fatalf("list drafts failed: err=%v res=%v", err, draftRes)
+	}
+	_ = draftRes.Body.Close()
 }

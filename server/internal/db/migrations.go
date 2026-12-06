@@ -137,6 +137,76 @@ CREATE TABLE IF NOT EXISTS exchange_rates (
 	fetched_at_ms INTEGER NOT NULL,
 	PRIMARY KEY (base_currency, target_currency)
 );
+
+CREATE TABLE IF NOT EXISTS notification_channels (
+	id TEXT PRIMARY KEY,
+	user_id TEXT NOT NULL,
+	type TEXT NOT NULL,
+	name TEXT NOT NULL,
+	enabled INTEGER NOT NULL DEFAULT 1,
+	config_json TEXT NOT NULL,
+	monthly_summary_enabled INTEGER NOT NULL DEFAULT 1,
+	created_at_ms INTEGER NOT NULL,
+	updated_at_ms INTEGER NOT NULL,
+	FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_notification_channels_user ON notification_channels(user_id);
+
+CREATE TABLE IF NOT EXISTS notification_logs (
+	id TEXT PRIMARY KEY,
+	user_id TEXT NOT NULL,
+	channel_id TEXT NOT NULL,
+	dedupe_key TEXT NOT NULL,
+	title TEXT NOT NULL,
+	status TEXT NOT NULL,
+	error_msg TEXT,
+	sent_at_ms INTEGER NOT NULL,
+	FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_notification_logs_dedupe ON notification_logs(user_id, channel_id, dedupe_key);
+
+CREATE TABLE IF NOT EXISTS imap_configs (
+	user_id TEXT PRIMARY KEY,
+	enabled INTEGER NOT NULL DEFAULT 0,
+	host TEXT NOT NULL DEFAULT '',
+	port INTEGER NOT NULL DEFAULT 993,
+	username TEXT NOT NULL DEFAULT '',
+	password TEXT NOT NULL DEFAULT '',
+	use_tls INTEGER NOT NULL DEFAULT 1,
+	mailbox TEXT NOT NULL DEFAULT 'INBOX',
+	scan_interval_minutes INTEGER NOT NULL DEFAULT 60,
+	lookback_days INTEGER NOT NULL DEFAULT 30,
+	sender_filters_json TEXT NOT NULL DEFAULT '[]',
+	last_scan_at_ms INTEGER,
+	last_error TEXT,
+	updated_at_ms INTEGER NOT NULL,
+	FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS subscription_drafts (
+	id TEXT PRIMARY KEY,
+	user_id TEXT NOT NULL,
+	source TEXT NOT NULL DEFAULT 'imap',
+	message_uid TEXT NOT NULL,
+	sender TEXT NOT NULL,
+	subject TEXT NOT NULL,
+	received_date TEXT NOT NULL,
+	snippet TEXT NOT NULL DEFAULT '',
+	suggested_name TEXT NOT NULL,
+	suggested_price REAL NOT NULL DEFAULT 0,
+	suggested_currency TEXT NOT NULL DEFAULT 'CNY',
+	suggested_cycle_unit TEXT NOT NULL DEFAULT 'month',
+	suggested_cycle_count INTEGER NOT NULL DEFAULT 1,
+	suggested_type TEXT NOT NULL DEFAULT 'recurring',
+	suggested_next_billing_date TEXT,
+	confidence REAL NOT NULL DEFAULT 0.7,
+	status TEXT NOT NULL DEFAULT 'pending',
+	created_at_ms INTEGER NOT NULL,
+	updated_at_ms INTEGER NOT NULL,
+	FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_subscription_drafts_uid ON subscription_drafts(user_id, message_uid);
+CREATE INDEX IF NOT EXISTS idx_subscription_drafts_status ON subscription_drafts(user_id, status, created_at_ms DESC);
 `
 
 // Migrate applies idempotent DDL statements and column upgrades.

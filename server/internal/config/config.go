@@ -12,29 +12,39 @@ import (
 
 // Config holds runtime settings loaded from environment variables.
 type Config struct {
-	Port                     string
-	DBPath                   string
-	JWTSecret                string
-	AllowRegistration        bool
-	ExchangeRateRefreshHours int
-	ExchangeRateURL          string
-	Version                  string
+	Port                       string
+	DBPath                     string
+	JWTSecret                  string
+	AllowRegistration          bool
+	ExchangeRateRefreshHours   int
+	ExchangeRateURL            string
+	NotifyCheckIntervalMinutes int
+	IMAPScanTickMinutes        int
+	Version                    string
 }
 
 // Load parses configuration from environment variables with sensible defaults.
 func Load() (Config, error) {
 	cfg := Config{
-		Port:                     getEnv("PORT", "8080"),
-		DBPath:                   getEnv("DB_PATH", "./data/isubscribe.db"),
-		JWTSecret:                strings.TrimSpace(os.Getenv("JWT_SECRET")),
-		AllowRegistration:        parseBoolEnv("ALLOW_REGISTRATION", true),
-		ExchangeRateRefreshHours: parseIntEnv("EXCHANGE_RATE_REFRESH_HOURS", 12),
-		ExchangeRateURL:          getEnv("EXCHANGE_RATE_URL", "https://open.er-api.com/v6/latest/USD"),
-		Version:                  "1.0.0",
+		Port:                       getEnv("PORT", "8080"),
+		DBPath:                     getEnv("DB_PATH", "./data/isubscribe.db"),
+		JWTSecret:                  strings.TrimSpace(os.Getenv("JWT_SECRET")),
+		AllowRegistration:          parseBoolEnv("ALLOW_REGISTRATION", true),
+		ExchangeRateRefreshHours:   parseIntEnv("EXCHANGE_RATE_REFRESH_HOURS", 12),
+		ExchangeRateURL:            getEnv("EXCHANGE_RATE_URL", "https://open.er-api.com/v6/latest/USD"),
+		NotifyCheckIntervalMinutes: parseIntEnv("NOTIFY_CHECK_INTERVAL_MINUTES", 60),
+		IMAPScanTickMinutes:        parseIntEnv("IMAP_SCAN_TICK_MINUTES", 15),
+		Version:                    "2.0.0",
 	}
 
 	if cfg.ExchangeRateRefreshHours <= 0 {
 		cfg.ExchangeRateRefreshHours = 12
+	}
+	if cfg.NotifyCheckIntervalMinutes <= 0 {
+		cfg.NotifyCheckIntervalMinutes = 60
+	}
+	if cfg.IMAPScanTickMinutes <= 0 {
+		cfg.IMAPScanTickMinutes = 15
 	}
 
 	dbDir := filepath.Dir(cfg.DBPath)

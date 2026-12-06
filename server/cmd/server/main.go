@@ -14,6 +14,8 @@ import (
 	"github.com/chen3286822/iSubscribe/server/internal/config"
 	"github.com/chen3286822/iSubscribe/server/internal/db"
 	"github.com/chen3286822/iSubscribe/server/internal/ics"
+	"github.com/chen3286822/iSubscribe/server/internal/imapscan"
+	"github.com/chen3286822/iSubscribe/server/internal/notifier"
 	"github.com/chen3286822/iSubscribe/server/internal/rates"
 	syncpkg "github.com/chen3286822/iSubscribe/server/internal/sync"
 	"github.com/go-chi/chi/v5"
@@ -36,12 +38,16 @@ func main() {
 	syncSvc := syncpkg.NewService(conn)
 	ratesSvc := rates.NewService(conn, cfg.ExchangeRateURL, cfg.ExchangeRateRefreshHours)
 	icsSvc := ics.NewService(conn)
+	notifierSvc := notifier.NewService(conn, cfg.NotifyCheckIntervalMinutes)
+	imapSvc := imapscan.NewService(conn, cfg.IMAPScanTickMinutes)
 
 	bgCtx, bgCancel := context.WithCancel(context.Background())
 	defer bgCancel()
 	ratesSvc.StartRefresher(bgCtx)
+	notifierSvc.StartScheduler(bgCtx)
+	imapSvc.StartScheduler(bgCtx)
 
-	r := NewRouter(authSvc, syncSvc, ratesSvc, icsSvc)
+	r := NewRouter(authSvc, syncSvc, ratesSvc, icsSvc, notifierSvc, imapSvc)
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
@@ -78,7 +84,14 @@ func main() {
 }
 
 // NewRouter builds the HTTP router for iSubscribe API and ICS endpoints.
-func NewRouter(authSvc *auth.Service, syncSvc *syncpkg.Service, ratesSvc *rates.Service, icsSvc *ics.Service) http.Handler {
+func NewRouter(
+	authSvc *auth.Service,
+	syncSvc *syncpkg.Service,
+	ratesSvc *rates.Service,
+	icsSvc *ics.Service,
+	notifierSvc *notifier.Service,
+	imapSvc *imapscan.Service,
+) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.Recoverer)
 	r.Use(middleware.RealIP)
@@ -96,6 +109,24 @@ func NewRouter(authSvc *auth.Service, syncSvc *syncpkg.Service, ratesSvc *rates.
 		pr.Post("/api/v1/auth/ics-token/reset", authSvc.ResetICSTokenHandler)
 		pr.Post("/api/v1/sync/push", syncSvc.PushHandler)
 		pr.Get("/api/v1/sync/pull", syncSvc.PullHandler)
+
+		if notifierSvc != nil {
+			pr.Get("/api/v1/notifiers", notifierSvc.ListChannelsHandler)
+			pr.Post("/api/v1/notifiers", notifierSvc.CreateChannelHandler)
+			pr.Put("/api/v1/notifiers/{id}", notifierSvc.UpdateChannelHandler)
+			pr.Delete("/api/v1/notifiers/{id}", notifierSvc.DeleteChannelHandler)
+			pr.Post("/api/v1/notifiers/{id}/test", notifierSvc.TestChannelHandler)
+			pr.Post("/api/v1/notifiers/monthly-summary/send", notifierSvc.SendMonthlySummaryHandler)
+		}
+
+		if imapSvc != nil {
+			pr.Get("/api/v1/imap/config", imapSvc.GetConfigHandler)
+			pr.Put("/api/v1/imap/config", imapSvc.SaveConfigHandler)
+			pr.Post("/api/v1/imap/scan", imapSvc.ScanNowHandler)
+			pr.Get("/api/v1/drafts", imapSvc.ListDraftsHandler)
+			pr.Post("/api/v1/drafts/{id}/confirm", imapSvc.ConfirmDraftHandler)
+			pr.Post("/api/v1/drafts/{id}/dismiss", imapSvc.DismissDraftHandler)
+		}
 	})
 
 	return r

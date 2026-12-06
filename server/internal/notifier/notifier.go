@@ -4,9 +4,10 @@ import "context"
 
 // Message represents a renewal or summary notification payload (Phase 2).
 type Message struct {
-	Title string
-	Body  string
-	URL   string
+	Title    string
+	Body     string
+	URL      string
+	HTMLBody string
 }
 
 // Notifier defines the pluggable notification channel interface for Phase 2

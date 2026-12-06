@@ -14,6 +14,8 @@ services:
       - JWT_SECRET=${JWT_SECRET:-}
       - ALLOW_REGISTRATION=${ALLOW_REGISTRATION:-true}
       - EXCHANGE_RATE_REFRESH_HOURS=12
+      - NOTIFY_CHECK_INTERVAL_MINUTES=60
+      - IMAP_SCAN_TICK_MINUTES=15
       - TZ=Asia/Shanghai
     volumes:
       - ./data:/data
