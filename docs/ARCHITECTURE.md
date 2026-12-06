@@ -57,11 +57,14 @@ CREATE TABLE subscriptions (
     name                TEXT NOT NULL,                 -- 服务名称（如 ChatGPT Plus）
     provider_key        TEXT,                          -- 预设模板 key（用于匹配品牌图标）
     icon_name           TEXT NOT NULL DEFAULT 'credit_card',
+    icon_url            TEXT,                          -- 从官网拉取缓存的产品图标 URL
     brand_color         TEXT NOT NULL DEFAULT '#007AFF',
     subscription_type   TEXT NOT NULL DEFAULT 'recurring', -- recurring | trial | one_time
     renewal_mode        TEXT NOT NULL DEFAULT 'auto',      -- auto | manual
     status              TEXT NOT NULL DEFAULT 'active',    -- active | paused | cancelled | expired
-    price               REAL NOT NULL,                 -- 账单总价（原币种）
+    price               REAL NOT NULL,                 -- 当前周期账单总价（原币种）
+    renewal_price       REAL,                          -- 下次续费恢复原价（首期特价时填写）
+    voucher_amount      REAL,                          -- 每期代金券/抵扣金额（实际支出自动减扣并钳位 >= 0）
     currency            TEXT NOT NULL DEFAULT 'CNY',
     billing_cycle_unit  TEXT NOT NULL DEFAULT 'month',     -- day | week | month | year | once
     billing_cycle_count INTEGER NOT NULL DEFAULT 1,        -- 每 N 个单位（如 3 month = 季付）
