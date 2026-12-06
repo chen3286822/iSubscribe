@@ -13,6 +13,7 @@ import '../../core/notifications/notification_service.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/brand_icon_helper.dart';
+import '../../core/widget/widget_snapshot_service.dart';
 import '../../l10n/app_localizations.dart';
 import '../../sync/sync_controller.dart';
 
@@ -157,6 +158,7 @@ class SubscriptionDetailScreen extends ConsumerWidget {
                                     await db.getAllNonDeletedSubscriptions();
                                 await NotificationService.instance
                                     .rescheduleAll(all);
+                                await WidgetSnapshotService.syncFromDatabase(db);
                                 ref
                                     .read(syncControllerProvider.notifier)
                                     .scheduleSyncAfterMutation();
@@ -192,6 +194,7 @@ class SubscriptionDetailScreen extends ConsumerWidget {
                                   isDirty: const Value(true),
                                 ),
                               );
+                              await WidgetSnapshotService.syncFromDatabase(db);
                               ref
                                   .read(syncControllerProvider.notifier)
                                   .scheduleSyncAfterMutation();
@@ -470,6 +473,7 @@ class SubscriptionDetailScreen extends ConsumerWidget {
       await db.softDeleteSubscription(sub.id);
       final remaining = await db.getAllNonDeletedSubscriptions();
       await NotificationService.instance.rescheduleAll(remaining);
+      await WidgetSnapshotService.syncFromDatabase(db);
       ref.read(syncControllerProvider.notifier).scheduleSyncAfterMutation();
       if (context.mounted) {
         context.pop();

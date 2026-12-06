@@ -366,10 +366,11 @@ class AppLocalizationsZh extends AppLocalizations {
       '连接你在 NAS 部署的轻量服务端，支持 iPhone / Windows / macOS 增量同步与 .ics 日历订阅。';
 
   @override
-  String get syncModeWebdav => 'WebDAV 网盘同步（Phase 2）';
+  String get syncModeWebdav => 'WebDAV 网盘同步';
 
   @override
-  String get syncModeWebdavDesc => '将在 Phase 2 支持坚果云、群晖 WebDAV 与 Nextcloud。';
+  String get syncModeWebdavDesc =>
+      '兼容坚果云、群晖 WebDAV 与 Nextcloud，无需部署 Docker 即可多端同步。';
 
   @override
   String get nasServerUrl => 'NAS 服务器地址';
@@ -552,5 +553,289 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String itemsCount(int count) {
     return '$count 项';
+  }
+
+  @override
+  String get webdavServerUrl => 'WebDAV 地址';
+
+  @override
+  String get webdavUrlHint => '例如 https://dav.jianguoyun.com/dav 或群晖 WebDAV 地址';
+
+  @override
+  String get webdavRemoteDir => '远程同步目录';
+
+  @override
+  String get webdavPasswordHint => '应用专用密码 / 授权码';
+
+  @override
+  String get webdavSaveAndSync => '保存并立即同步';
+
+  @override
+  String get webdavDisconnect => '断开 WebDAV';
+
+  @override
+  String webdavConnectedLabel(String user, String dir) {
+    return '已连接 WebDAV：$user ($dir)';
+  }
+
+  @override
+  String get webdavSyncedBadge => 'WebDAV 已同步';
+
+  @override
+  String get smartIntegrationsSection => '智能录入与服务端增强';
+
+  @override
+  String get nasNotifiersTitle => 'NAS 全渠道推送（Bark / Webhook / 邮件）';
+
+  @override
+  String get nasNotifiersDesc => '配置扣费倒计时推送与每月 1 日月度账单汇总邮件';
+
+  @override
+  String get aiConfigTitle => 'AI 截图与账单识别配置';
+
+  @override
+  String get aiConfigDesc => '支持 DeepSeek / OpenAI / Gemini / 本地 Ollama';
+
+  @override
+  String get imapScannerTitle => 'NAS 邮箱账单自动扫描 (IMAP)';
+
+  @override
+  String get imapScannerDesc => '定时只读扫描账单邮件并生成待确认订阅草稿箱';
+
+  @override
+  String get nasRequiredNotice => '该功能由自托管 NAS 服务端驱动，请先在设置页连接 NAS。';
+
+  @override
+  String get goToSettings => '前往设置';
+
+  @override
+  String get addNotifierChannel => '添加推送渠道';
+
+  @override
+  String get editNotifierChannel => '编辑推送渠道';
+
+  @override
+  String get sendMonthlySummaryNow => '发送本月账单汇总';
+
+  @override
+  String monthlySummarySent(int count) {
+    return '已向 $count 个渠道发送月度账单汇总';
+  }
+
+  @override
+  String get notifierTypeLabel => '渠道类型';
+
+  @override
+  String get notifierNameLabel => '渠道名称';
+
+  @override
+  String get notifierEnabledLabel => '启用该推送渠道';
+
+  @override
+  String get monthlySummaryEnabledLabel => '每月 1 日接收月度账单汇总';
+
+  @override
+  String get testPushButton => '测试推送';
+
+  @override
+  String get testPushSuccess => '测试通知发送成功';
+
+  @override
+  String get noNotifiersYet => '尚未配置任何推送渠道';
+
+  @override
+  String get barkServerUrlLabel => 'Bark 服务器地址';
+
+  @override
+  String get barkDeviceKeyLabel => 'Bark Device Key';
+
+  @override
+  String get barkGroupLabel => '通知分组名称';
+
+  @override
+  String get webhookPresetLabel => 'Webhook 模板预设';
+
+  @override
+  String get webhookUrlLabel => 'Webhook 地址';
+
+  @override
+  String get webhookSecretLabel => 'Bearer 密钥（可选）';
+
+  @override
+  String get telegramChatIdLabel => 'Telegram Chat ID';
+
+  @override
+  String get smtpHostLabel => 'SMTP 服务器';
+
+  @override
+  String get smtpPortLabel => '端口';
+
+  @override
+  String get smtpUsernameLabel => '发件账号';
+
+  @override
+  String get smtpPasswordLabel => '邮箱密码 / 授权码';
+
+  @override
+  String get smtpPasswordKeepHint => '已保存密钥，留空则保持不变';
+
+  @override
+  String get smtpFromLabel => '发件人地址';
+
+  @override
+  String get smtpToLabel => '收件人地址（多个逗号分隔）';
+
+  @override
+  String get smtpUseTlsLabel => '启用 TLS / STARTTLS 加密';
+
+  @override
+  String get aiProviderPresetLabel => '快速填充模型预设';
+
+  @override
+  String get aiBaseUrlLabel => 'OpenAI 兼容 Base URL';
+
+  @override
+  String get aiApiKeyLabel => 'API Key（本地 Ollama 可留空）';
+
+  @override
+  String get aiModelLabel => '模型名称';
+
+  @override
+  String get aiTestConnection => '测试模型连接';
+
+  @override
+  String get aiSaveConfig => '保存 AI 配置';
+
+  @override
+  String get aiNotConfiguredHint =>
+      '尚未配置 AI 模型：图片截图识别需配置视觉模型，纯文本可直接使用本地离线快速解析。';
+
+  @override
+  String get aiOfflineFallbackHint => '当前未配置 AI API，将使用本地离线规则解析文本';
+
+  @override
+  String get aiImportTitle => 'AI 智能识别导入';
+
+  @override
+  String get aiInputTextTab => '账单文本';
+
+  @override
+  String get aiInputImageTab => '扣费截图';
+
+  @override
+  String get aiPasteTextHint => '粘贴支付宝/微信/Apple 账单通知、银行短信或英文收据全文...';
+
+  @override
+  String get aiPickImageButton => '选择账单截图';
+
+  @override
+  String get aiChangeImageButton => '更换截图';
+
+  @override
+  String get aiAnalyzeButton => '开始智能识别';
+
+  @override
+  String get aiAnalyzing => '正在识别解析...';
+
+  @override
+  String get aiResultTitle => '识别结果预览';
+
+  @override
+  String aiConfidenceLabel(int percent) {
+    return '识别置信度 $percent%';
+  }
+
+  @override
+  String get aiApplyToForm => '预填到订阅表单';
+
+  @override
+  String get aiModeBadgeModel => 'AI 模型解析';
+
+  @override
+  String get aiModeBadgeLocal => '本地规则解析';
+
+  @override
+  String get imapPresetsLabel => '常见邮箱快速预设';
+
+  @override
+  String get imapEnableLabel => '开启 NAS 定时只读扫描';
+
+  @override
+  String get imapHostLabel => 'IMAP 服务器地址';
+
+  @override
+  String get imapPortLabel => 'IMAP 端口';
+
+  @override
+  String get imapTlsLabel => '使用 SSL/TLS 加密 (993)';
+
+  @override
+  String get imapUsernameLabel => '邮箱账号';
+
+  @override
+  String get imapPasswordLabel => '邮箱授权码（非登录密码）';
+
+  @override
+  String get imapPasswordKeepHint => '已保存授权码，留空则保持不变';
+
+  @override
+  String get imapMailboxLabel => '扫描文件夹';
+
+  @override
+  String get imapIntervalLabel => '扫描间隔（分钟）';
+
+  @override
+  String get imapLookbackLabel => '回溯天数';
+
+  @override
+  String get imapFiltersLabel => '发件人关键词过滤（逗号分隔，留空扫描全部）';
+
+  @override
+  String get imapFiltersHint =>
+      '例如 apple.com, stripe.com, paypal.com, alipay.com';
+
+  @override
+  String get imapSaveConfig => '保存扫描配置';
+
+  @override
+  String get imapScanNow => '立即只读扫描';
+
+  @override
+  String imapScanResult(int scanned, int created) {
+    return '已扫描 $scanned 封邮件，新增 $created 条待确认草稿';
+  }
+
+  @override
+  String imapLastScanLabel(String time) {
+    return '上次扫描：$time';
+  }
+
+  @override
+  String get draftInboxTitle => '待确认订阅草稿箱';
+
+  @override
+  String get draftInboxEmpty => '暂无待确认的订阅草稿';
+
+  @override
+  String get draftInboxEmptyDesc => '在 NAS 开启邮箱只读扫描后，识别到的账单收据将自动出现在这里等待你审核入库。';
+
+  @override
+  String get draftReviewImport => '审核并入库';
+
+  @override
+  String get draftDismiss => '忽略';
+
+  @override
+  String get draftSourceSender => '发件人';
+
+  @override
+  String get draftReceivedDate => '收件日期';
+
+  @override
+  String get draftSubject => '邮件主题';
+
+  @override
+  String draftPendingBadge(int count) {
+    return '$count 条待确认';
   }
 }

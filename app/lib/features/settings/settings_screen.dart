@@ -7,6 +7,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../core/database/app_database.dart';
@@ -19,6 +20,7 @@ import '../../l10n/app_localizations.dart';
 import '../../sync/self_hosted_backend.dart';
 import '../../sync/sync_controller.dart';
 import '../../sync/sync_provider.dart';
+import '../../sync/webdav_backend.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -32,6 +34,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   final _usernameCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
+  final _webdavUrlCtrl = TextEditingController();
+  final _webdavDirCtrl = TextEditingController();
+  final _webdavUserCtrl = TextEditingController();
+  final _webdavPassCtrl = TextEditingController();
   bool _isRegisterTab = false;
   bool _busy = false;
   String? _statusMsg;
@@ -41,6 +47,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     super.initState();
     final syncState = ref.read(syncControllerProvider);
     _serverUrlCtrl.text = syncState.serverUrl;
+    _webdavUrlCtrl.text = syncState.webdavUrl;
+    _webdavDirCtrl.text =
+        syncState.webdavDir.isEmpty ? 'iSubscribe' : syncState.webdavDir;
+    _webdavUserCtrl.text = syncState.webdavUsername;
+    _webdavPassCtrl.text = syncState.webdavPassword;
   }
 
   @override
@@ -49,6 +60,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     _usernameCtrl.dispose();
     _emailCtrl.dispose();
     _passwordCtrl.dispose();
+    _webdavUrlCtrl.dispose();
+    _webdavDirCtrl.dispose();
+    _webdavUserCtrl.dispose();
+    _webdavPassCtrl.dispose();
     super.dispose();
   }
 
@@ -124,6 +139,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     else
                       _buildNasLoginPanel(context, l10n),
                   ],
+                  if (syncState.mode == SyncMode.webdav) ...[
+                    const SizedBox(height: 12),
+                    if (syncState.isWebdavConnected) ...[
+                      _buildConnectedWebdavPanel(context, l10n, syncState),
+                      const SizedBox(height: 10),
+                    ],
+                    _buildWebdavFormPanel(context, l10n),
+                  ],
                   if (_statusMsg != null) ...[
                     const SizedBox(height: 10),
                     Text(
@@ -136,6 +159,48 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ],
                 ],
               ),
+            ),
+          ),
+          const SizedBox(height: 18),
+
+          // 1.5 Smart Import & Server Add-ons (Phase 2 & Phase 3)
+          _SectionTitle(l10n.smartIntegrationsSection),
+          Card(
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(CupertinoIcons.bell_circle),
+                  title: Text(l10n.nasNotifiersTitle),
+                  subtitle: Text(
+                    l10n.nasNotifiersDesc,
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                  trailing: const Icon(CupertinoIcons.chevron_right, size: 16),
+                  onTap: () => context.push('/settings/notifiers'),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(CupertinoIcons.sparkles),
+                  title: Text(l10n.aiConfigTitle),
+                  subtitle: Text(
+                    l10n.aiConfigDesc,
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                  trailing: const Icon(CupertinoIcons.chevron_right, size: 16),
+                  onTap: () => context.push('/settings/ai'),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(CupertinoIcons.mail),
+                  title: Text(l10n.imapScannerTitle),
+                  subtitle: Text(
+                    l10n.imapScannerDesc,
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                  trailing: const Icon(CupertinoIcons.chevron_right, size: 16),
+                  onTap: () => context.push('/settings/imap'),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 18),
@@ -571,6 +636,178 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   }
                 },
           child: Text(_isRegisterTab ? l10n.register : l10n.login),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildConnectedWebdavPanel(
+    BuildContext context,
+    AppLocalizations l10n,
+    SyncState syncState,
+  ) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppTheme.appleGreen.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                CupertinoIcons.checkmark_seal_fill,
+                color: AppTheme.appleGreen,
+                size: 18,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  l10n.webdavConnectedLabel(
+                    syncState.webdavUsername,
+                    syncState.webdavDir,
+                  ),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              FilledButton.icon(
+                onPressed: _busy
+                    ? null
+                    : () async {
+                        setState(() => _busy = true);
+                        final res = await ref
+                            .read(syncControllerProvider.notifier)
+                            .syncNow();
+                        if (mounted) {
+                          setState(() {
+                            _busy = false;
+                            _statusMsg = res.success
+                                ? '${l10n.webdavSyncedBadge} (↑${res.pushedCount} ↓${res.pulledCount})'
+                                : res.message;
+                          });
+                        }
+                      },
+                icon: const Icon(CupertinoIcons.refresh, size: 16),
+                label: Text(l10n.syncNow),
+              ),
+              const SizedBox(width: 10),
+              OutlinedButton(
+                onPressed: () =>
+                    ref.read(syncControllerProvider.notifier).disconnectWebDav(),
+                child: Text(l10n.webdavDisconnect),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildWebdavFormPanel(
+    BuildContext context,
+    AppLocalizations l10n,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          controller: _webdavUrlCtrl,
+          decoration: InputDecoration(
+            labelText: l10n.webdavServerUrl,
+            hintText: l10n.webdavUrlHint,
+          ),
+        ),
+        const SizedBox(height: 10),
+        TextField(
+          controller: _webdavDirCtrl,
+          decoration: InputDecoration(
+            labelText: l10n.webdavRemoteDir,
+            hintText: 'iSubscribe',
+          ),
+        ),
+        const SizedBox(height: 10),
+        TextField(
+          controller: _webdavUserCtrl,
+          decoration: InputDecoration(labelText: l10n.usernameOrEmail),
+        ),
+        const SizedBox(height: 10),
+        TextField(
+          controller: _webdavPassCtrl,
+          obscureText: true,
+          decoration: InputDecoration(
+            labelText: l10n.passwordLabel,
+            hintText: l10n.webdavPasswordHint,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            OutlinedButton(
+              onPressed: _busy
+                  ? null
+                  : () async {
+                      setState(() {
+                        _busy = true;
+                        _statusMsg = null;
+                      });
+                      final res = await WebDavBackend.testConnection(
+                        WebDavConfig(
+                          serverUrl: _webdavUrlCtrl.text,
+                          remoteDir: _webdavDirCtrl.text,
+                          username: _webdavUserCtrl.text,
+                          password: _webdavPassCtrl.text,
+                        ),
+                      );
+                      if (mounted) {
+                        setState(() {
+                          _busy = false;
+                          _statusMsg =
+                              res.ok ? l10n.actionSuccess : 'Error: ${res.message}';
+                        });
+                      }
+                    },
+              child: Text(l10n.testConnection),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: FilledButton(
+                onPressed: _busy
+                    ? null
+                    : () async {
+                        setState(() {
+                          _busy = true;
+                          _statusMsg = null;
+                        });
+                        final res = await ref
+                            .read(syncControllerProvider.notifier)
+                            .bindWebDav(
+                              WebDavConfig(
+                                serverUrl: _webdavUrlCtrl.text,
+                                remoteDir: _webdavDirCtrl.text,
+                                username: _webdavUserCtrl.text,
+                                password: _webdavPassCtrl.text,
+                              ),
+                            );
+                        if (mounted) {
+                          setState(() {
+                            _busy = false;
+                            _statusMsg = res.success
+                                ? '${l10n.webdavSyncedBadge} (↑${res.pushedCount} ↓${res.pulledCount})'
+                                : res.message;
+                          });
+                        }
+                      },
+                child: Text(l10n.webdavSaveAndSync),
+              ),
+            ),
+          ],
         ),
       ],
     );

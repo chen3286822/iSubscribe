@@ -363,8 +363,13 @@ class _CompactSyncBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final isOnline = syncState.isNasConnected;
+    final isOnline = syncState.isSyncConnected;
     final color = isOnline ? AppTheme.appleGreen : Colors.grey;
+    final label = syncState.isWebdavConnected
+        ? l10n.webdavSyncedBadge
+        : (syncState.isNasConnected
+            ? l10n.syncConnectedBadge
+            : l10n.syncOfflineBadge);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
@@ -372,7 +377,7 @@ class _CompactSyncBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
-        isOnline ? l10n.syncConnectedBadge : l10n.syncOfflineBadge,
+        label,
         style: TextStyle(
           fontSize: 11.5,
           fontWeight: FontWeight.w600,

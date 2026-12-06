@@ -145,8 +145,8 @@
   "syncModeLocalDesc": "All data stays strictly in local SQLite. Zero login required—ready to share or use offline.",
   "syncModeNas": "Self-Hosted NAS Server (Go Docker)",
   "syncModeNasDesc": "Connect to your own NAS backend for multi-device delta sync and .ics calendar feeds.",
-  "syncModeWebdav": "WebDAV Sync (Phase 2)",
-  "syncModeWebdavDesc": "Coming in Phase 2 for Nextcloud, Synology WebDAV, and Jianguoyun.",
+  "syncModeWebdav": "WebDAV Sync",
+  "syncModeWebdavDesc": "Sync across devices via Jianguoyun, Synology WebDAV, or Nextcloud without Docker.",
   "nasServerUrl": "NAS Server URL",
   "nasUrlHint": "e.g. http://100.x.x.x:8080 or https://sub.example.com",
   "testConnection": "Test Connection",
@@ -217,6 +217,128 @@
   "autoRecalculate": "Auto",
   "itemsCount": "{count} items",
   "@itemsCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "webdavServerUrl": "WebDAV URL",
+  "webdavUrlHint": "e.g. https://dav.jianguoyun.com/dav or Synology WebDAV URL",
+  "webdavRemoteDir": "Remote Folder",
+  "webdavPasswordHint": "App-specific password / token",
+  "webdavSaveAndSync": "Save & Sync Now",
+  "webdavDisconnect": "Disconnect WebDAV",
+  "webdavConnectedLabel": "WebDAV connected: {user} ({dir})",
+  "@webdavConnectedLabel": {
+    "placeholders": {
+      "user": { "type": "String" },
+      "dir": { "type": "String" }
+    }
+  },
+  "webdavSyncedBadge": "WebDAV Synced",
+  "smartIntegrationsSection": "Smart Import & Server Add-ons",
+  "nasNotifiersTitle": "NAS Multi-Channel Push (Bark / Webhook / Email)",
+  "nasNotifiersDesc": "Configure renewal alerts and 1st-of-month billing summary emails",
+  "aiConfigTitle": "AI Receipt & Screenshot Recognition",
+  "aiConfigDesc": "Supports DeepSeek, OpenAI, Gemini, and local Ollama",
+  "imapScannerTitle": "NAS IMAP Email Bill Scanner",
+  "imapScannerDesc": "Periodically scan billing emails read-only into the Draft Inbox",
+  "nasRequiredNotice": "This feature runs on your self-hosted NAS server. Connect your NAS in Settings first.",
+  "goToSettings": "Go to Settings",
+  "addNotifierChannel": "Add Push Channel",
+  "editNotifierChannel": "Edit Push Channel",
+  "sendMonthlySummaryNow": "Send Monthly Summary Now",
+  "monthlySummarySent": "Monthly summary sent to {count} channel(s)",
+  "@monthlySummarySent": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "notifierTypeLabel": "Channel Type",
+  "notifierNameLabel": "Channel Name",
+  "notifierEnabledLabel": "Enable this channel",
+  "monthlySummaryEnabledLabel": "Send 1st-of-month billing summary",
+  "testPushButton": "Test Push",
+  "testPushSuccess": "Test notification delivered",
+  "noNotifiersYet": "No push channels configured yet",
+  "barkServerUrlLabel": "Bark Server URL",
+  "barkDeviceKeyLabel": "Bark Device Key",
+  "barkGroupLabel": "Notification Group",
+  "webhookPresetLabel": "Webhook Preset",
+  "webhookUrlLabel": "Webhook URL",
+  "webhookSecretLabel": "Bearer Secret (Optional)",
+  "telegramChatIdLabel": "Telegram Chat ID",
+  "smtpHostLabel": "SMTP Host",
+  "smtpPortLabel": "Port",
+  "smtpUsernameLabel": "Username",
+  "smtpPasswordLabel": "Password / App Password",
+  "smtpPasswordKeepHint": "Secret saved; leave blank to keep existing",
+  "smtpFromLabel": "From Address",
+  "smtpToLabel": "To Addresses (comma-separated)",
+  "smtpUseTlsLabel": "Use TLS / STARTTLS",
+  "aiProviderPresetLabel": "Quick Provider Presets",
+  "aiBaseUrlLabel": "OpenAI-Compatible Base URL",
+  "aiApiKeyLabel": "API Key (optional for local Ollama)",
+  "aiModelLabel": "Model Name",
+  "aiTestConnection": "Test Connection",
+  "aiSaveConfig": "Save AI Config",
+  "aiNotConfiguredHint": "AI model not configured: vision models are required for screenshots, while plain text works offline via local rules.",
+  "aiOfflineFallbackHint": "No AI API configured — text will be parsed offline using local rules",
+  "aiImportTitle": "AI Smart Bill Import",
+  "aiInputTextTab": "Bill Text",
+  "aiInputImageTab": "Screenshot",
+  "aiPasteTextHint": "Paste Alipay/WeChat/Apple receipt text, SMS alerts, or invoice details...",
+  "aiPickImageButton": "Choose Receipt Screenshot",
+  "aiChangeImageButton": "Change Screenshot",
+  "aiAnalyzeButton": "Analyze & Extract",
+  "aiAnalyzing": "Analyzing...",
+  "aiResultTitle": "Extracted Preview",
+  "aiConfidenceLabel": "Confidence {percent}%",
+  "@aiConfidenceLabel": {
+    "placeholders": {
+      "percent": { "type": "int" }
+    }
+  },
+  "aiApplyToForm": "Prefill Subscription Form",
+  "aiModeBadgeModel": "AI Model",
+  "aiModeBadgeLocal": "Local Rules",
+  "imapPresetsLabel": "Common Email Presets",
+  "imapEnableLabel": "Enable Scheduled Read-Only Scan",
+  "imapHostLabel": "IMAP Host",
+  "imapPortLabel": "IMAP Port",
+  "imapTlsLabel": "Use SSL/TLS (993)",
+  "imapUsernameLabel": "Email Address",
+  "imapPasswordLabel": "App Password (not login password)",
+  "imapPasswordKeepHint": "Password saved; leave blank to keep existing",
+  "imapMailboxLabel": "Mailbox Folder",
+  "imapIntervalLabel": "Scan Interval (minutes)",
+  "imapLookbackLabel": "Lookback Days",
+  "imapFiltersLabel": "Sender Filters (comma-separated, empty = all)",
+  "imapFiltersHint": "e.g. apple.com, stripe.com, paypal.com, alipay.com",
+  "imapSaveConfig": "Save IMAP Config",
+  "imapScanNow": "Scan Now (Read-Only)",
+  "imapScanResult": "Scanned {scanned} email(s), created {created} draft(s)",
+  "@imapScanResult": {
+    "placeholders": {
+      "scanned": { "type": "int" },
+      "created": { "type": "int" }
+    }
+  },
+  "imapLastScanLabel": "Last scan: {time}",
+  "@imapLastScanLabel": {
+    "placeholders": {
+      "time": { "type": "String" }
+    }
+  },
+  "draftInboxTitle": "Subscription Draft Inbox",
+  "draftInboxEmpty": "No pending subscription drafts",
+  "draftInboxEmptyDesc": "Once NAS IMAP read-only scanning is enabled, detected billing receipts will appear here for your review.",
+  "draftReviewImport": "Review & Add",
+  "draftDismiss": "Dismiss",
+  "draftSourceSender": "Sender",
+  "draftReceivedDate": "Received",
+  "draftSubject": "Subject",
+  "draftPendingBadge": "{count} pending",
+  "@draftPendingBadge": {
     "placeholders": {
       "count": { "type": "int" }
     }

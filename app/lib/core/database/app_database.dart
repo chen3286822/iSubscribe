@@ -220,6 +220,21 @@ class AppDatabase extends _$AppDatabase {
     return (select(paymentMethods)..where((t) => t.deletedAtMs.isNull())).get();
   }
 
+  Future<List<Subscription>> getAllSubscriptionsIncludingDeleted() =>
+      select(subscriptions).get();
+
+  Future<List<BillingRecord>> getAllBillingRecordsIncludingDeleted() =>
+      select(billingRecords).get();
+
+  Future<List<Category>> getAllCategoriesIncludingDeleted() =>
+      select(categories).get();
+
+  Future<List<PaymentMethod>> getAllPaymentMethodsIncludingDeleted() =>
+      select(paymentMethods).get();
+
+  Future<List<UserSetting>> getAllUserSettingsIncludingDeleted() =>
+      select(userSettings).get();
+
   Future<UserSetting> getOrCreateSettings() async {
     final existing = await (select(userSettings)
           ..where((t) => t.deletedAtMs.isNull())

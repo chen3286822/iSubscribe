@@ -145,8 +145,8 @@
   "syncModeLocalDesc": "全部数据仅保存在本机 SQLite，无需任何账号或网络，适合纯本地记录或分享试用。",
   "syncModeNas": "自托管 NAS 服务端（Go Docker）",
   "syncModeNasDesc": "连接你在 NAS 部署的轻量服务端，支持 iPhone / Windows / macOS 增量同步与 .ics 日历订阅。",
-  "syncModeWebdav": "WebDAV 网盘同步（Phase 2）",
-  "syncModeWebdavDesc": "将在 Phase 2 支持坚果云、群晖 WebDAV 与 Nextcloud。",
+  "syncModeWebdav": "WebDAV 网盘同步",
+  "syncModeWebdavDesc": "兼容坚果云、群晖 WebDAV 与 Nextcloud，无需部署 Docker 即可多端同步。",
   "nasServerUrl": "NAS 服务器地址",
   "nasUrlHint": "例如 http://100.x.x.x:8080 或 https://sub.example.com",
   "testConnection": "测试连接",
@@ -217,6 +217,128 @@
   "autoRecalculate": "自动推算",
   "itemsCount": "{count} 项",
   "@itemsCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "webdavServerUrl": "WebDAV 地址",
+  "webdavUrlHint": "例如 https://dav.jianguoyun.com/dav 或群晖 WebDAV 地址",
+  "webdavRemoteDir": "远程同步目录",
+  "webdavPasswordHint": "应用专用密码 / 授权码",
+  "webdavSaveAndSync": "保存并立即同步",
+  "webdavDisconnect": "断开 WebDAV",
+  "webdavConnectedLabel": "已连接 WebDAV：{user} ({dir})",
+  "@webdavConnectedLabel": {
+    "placeholders": {
+      "user": { "type": "String" },
+      "dir": { "type": "String" }
+    }
+  },
+  "webdavSyncedBadge": "WebDAV 已同步",
+  "smartIntegrationsSection": "智能录入与服务端增强",
+  "nasNotifiersTitle": "NAS 全渠道推送（Bark / Webhook / 邮件）",
+  "nasNotifiersDesc": "配置扣费倒计时推送与每月 1 日月度账单汇总邮件",
+  "aiConfigTitle": "AI 截图与账单识别配置",
+  "aiConfigDesc": "支持 DeepSeek / OpenAI / Gemini / 本地 Ollama",
+  "imapScannerTitle": "NAS 邮箱账单自动扫描 (IMAP)",
+  "imapScannerDesc": "定时只读扫描账单邮件并生成待确认订阅草稿箱",
+  "nasRequiredNotice": "该功能由自托管 NAS 服务端驱动，请先在设置页连接 NAS。",
+  "goToSettings": "前往设置",
+  "addNotifierChannel": "添加推送渠道",
+  "editNotifierChannel": "编辑推送渠道",
+  "sendMonthlySummaryNow": "发送本月账单汇总",
+  "monthlySummarySent": "已向 {count} 个渠道发送月度账单汇总",
+  "@monthlySummarySent": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "notifierTypeLabel": "渠道类型",
+  "notifierNameLabel": "渠道名称",
+  "notifierEnabledLabel": "启用该推送渠道",
+  "monthlySummaryEnabledLabel": "每月 1 日接收月度账单汇总",
+  "testPushButton": "测试推送",
+  "testPushSuccess": "测试通知发送成功",
+  "noNotifiersYet": "尚未配置任何推送渠道",
+  "barkServerUrlLabel": "Bark 服务器地址",
+  "barkDeviceKeyLabel": "Bark Device Key",
+  "barkGroupLabel": "通知分组名称",
+  "webhookPresetLabel": "Webhook 模板预设",
+  "webhookUrlLabel": "Webhook 地址",
+  "webhookSecretLabel": "Bearer 密钥（可选）",
+  "telegramChatIdLabel": "Telegram Chat ID",
+  "smtpHostLabel": "SMTP 服务器",
+  "smtpPortLabel": "端口",
+  "smtpUsernameLabel": "发件账号",
+  "smtpPasswordLabel": "邮箱密码 / 授权码",
+  "smtpPasswordKeepHint": "已保存密钥，留空则保持不变",
+  "smtpFromLabel": "发件人地址",
+  "smtpToLabel": "收件人地址（多个逗号分隔）",
+  "smtpUseTlsLabel": "启用 TLS / STARTTLS 加密",
+  "aiProviderPresetLabel": "快速填充模型预设",
+  "aiBaseUrlLabel": "OpenAI 兼容 Base URL",
+  "aiApiKeyLabel": "API Key（本地 Ollama 可留空）",
+  "aiModelLabel": "模型名称",
+  "aiTestConnection": "测试模型连接",
+  "aiSaveConfig": "保存 AI 配置",
+  "aiNotConfiguredHint": "尚未配置 AI 模型：图片截图识别需配置视觉模型，纯文本可直接使用本地离线快速解析。",
+  "aiOfflineFallbackHint": "当前未配置 AI API，将使用本地离线规则解析文本",
+  "aiImportTitle": "AI 智能识别导入",
+  "aiInputTextTab": "账单文本",
+  "aiInputImageTab": "扣费截图",
+  "aiPasteTextHint": "粘贴支付宝/微信/Apple 账单通知、银行短信或英文收据全文...",
+  "aiPickImageButton": "选择账单截图",
+  "aiChangeImageButton": "更换截图",
+  "aiAnalyzeButton": "开始智能识别",
+  "aiAnalyzing": "正在识别解析...",
+  "aiResultTitle": "识别结果预览",
+  "aiConfidenceLabel": "识别置信度 {percent}%",
+  "@aiConfidenceLabel": {
+    "placeholders": {
+      "percent": { "type": "int" }
+    }
+  },
+  "aiApplyToForm": "预填到订阅表单",
+  "aiModeBadgeModel": "AI 模型解析",
+  "aiModeBadgeLocal": "本地规则解析",
+  "imapPresetsLabel": "常见邮箱快速预设",
+  "imapEnableLabel": "开启 NAS 定时只读扫描",
+  "imapHostLabel": "IMAP 服务器地址",
+  "imapPortLabel": "IMAP 端口",
+  "imapTlsLabel": "使用 SSL/TLS 加密 (993)",
+  "imapUsernameLabel": "邮箱账号",
+  "imapPasswordLabel": "邮箱授权码（非登录密码）",
+  "imapPasswordKeepHint": "已保存授权码，留空则保持不变",
+  "imapMailboxLabel": "扫描文件夹",
+  "imapIntervalLabel": "扫描间隔（分钟）",
+  "imapLookbackLabel": "回溯天数",
+  "imapFiltersLabel": "发件人关键词过滤（逗号分隔，留空扫描全部）",
+  "imapFiltersHint": "例如 apple.com, stripe.com, paypal.com, alipay.com",
+  "imapSaveConfig": "保存扫描配置",
+  "imapScanNow": "立即只读扫描",
+  "imapScanResult": "已扫描 {scanned} 封邮件，新增 {created} 条待确认草稿",
+  "@imapScanResult": {
+    "placeholders": {
+      "scanned": { "type": "int" },
+      "created": { "type": "int" }
+    }
+  },
+  "imapLastScanLabel": "上次扫描：{time}",
+  "@imapLastScanLabel": {
+    "placeholders": {
+      "time": { "type": "String" }
+    }
+  },
+  "draftInboxTitle": "待确认订阅草稿箱",
+  "draftInboxEmpty": "暂无待确认的订阅草稿",
+  "draftInboxEmptyDesc": "在 NAS 开启邮箱只读扫描后，识别到的账单收据将自动出现在这里等待你审核入库。",
+  "draftReviewImport": "审核并入库",
+  "draftDismiss": "忽略",
+  "draftSourceSender": "发件人",
+  "draftReceivedDate": "收件日期",
+  "draftSubject": "邮件主题",
+  "draftPendingBadge": "{count} 条待确认",
+  "@draftPendingBadge": {
     "placeholders": {
       "count": { "type": "int" }
     }

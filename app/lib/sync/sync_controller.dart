@@ -7,10 +7,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/database/app_database.dart';
 import '../core/notifications/notification_service.dart';
+import '../core/widget/widget_snapshot_service.dart';
 import 'local_only_backend.dart';
 import 'self_hosted_backend.dart';
 import 'sync_provider.dart';
-import 'webdav_backend_stub.dart';
+import 'webdav_backend.dart';
 
 class SyncState {
   const SyncState({
@@ -22,6 +23,10 @@ class SyncState {
     this.email = '',
     this.icsPath = '',
     this.lastSyncVersion = 0,
+    this.webdavUrl = '',
+    this.webdavDir = 'iSubscribe',
+    this.webdavUsername = '',
+    this.webdavPassword = '',
     this.lastSyncAtMs,
     this.lastMessage,
   });
@@ -34,6 +39,10 @@ class SyncState {
   final String email;
   final String icsPath;
   final int lastSyncVersion;
+  final String webdavUrl;
+  final String webdavDir;
+  final String webdavUsername;
+  final String webdavPassword;
   final int? lastSyncAtMs;
   final String? lastMessage;
 
@@ -41,6 +50,13 @@ class SyncState {
       mode == SyncMode.selfHosted &&
       serverUrl.trim().isNotEmpty &&
       token.trim().isNotEmpty;
+
+  bool get isWebdavConnected =>
+      mode == SyncMode.webdav &&
+      webdavUrl.trim().isNotEmpty &&
+      webdavUsername.trim().isNotEmpty;
+
+  bool get isSyncConnected => isNasConnected || isWebdavConnected;
 
   String? get fullIcsUrl {
     if (!isNasConnected || icsPath.isEmpty) return null;
@@ -57,6 +73,10 @@ class SyncState {
     String? email,
     String? icsPath,
     int? lastSyncVersion,
+    String? webdavUrl,
+    String? webdavDir,
+    String? webdavUsername,
+    String? webdavPassword,
     int? lastSyncAtMs,
     String? lastMessage,
   }) {
@@ -69,6 +89,10 @@ class SyncState {
       email: email ?? this.email,
       icsPath: icsPath ?? this.icsPath,
       lastSyncVersion: lastSyncVersion ?? this.lastSyncVersion,
+      webdavUrl: webdavUrl ?? this.webdavUrl,
+      webdavDir: webdavDir ?? this.webdavDir,
+      webdavUsername: webdavUsername ?? this.webdavUsername,
+      webdavPassword: webdavPassword ?? this.webdavPassword,
       lastSyncAtMs: lastSyncAtMs ?? this.lastSyncAtMs,
       lastMessage: lastMessage,
     );
@@ -89,6 +113,10 @@ class SyncController extends Notifier<SyncState> {
   static const _kEmail = 'sync_nas_email';
   static const _kIcsPath = 'sync_nas_ics_path';
   static const _kVersion = 'sync_nas_version';
+  static const _kWebdavUrl = 'sync_webdav_url';
+  static const _kWebdavDir = 'sync_webdav_dir';
+  static const _kWebdavUser = 'sync_webdav_username';
+  static const _kWebdavPass = 'sync_webdav_password';
   static const _kLastAt = 'sync_last_at_ms';
 
   Timer? _debounce;
@@ -116,9 +144,13 @@ class SyncController extends Notifier<SyncState> {
       email: prefs.getString(_kEmail) ?? '',
       icsPath: prefs.getString(_kIcsPath) ?? '',
       lastSyncVersion: prefs.getInt(_kVersion) ?? 0,
+      webdavUrl: prefs.getString(_kWebdavUrl) ?? '',
+      webdavDir: prefs.getString(_kWebdavDir) ?? 'iSubscribe',
+      webdavUsername: prefs.getString(_kWebdavUser) ?? '',
+      webdavPassword: prefs.getString(_kWebdavPass) ?? '',
       lastSyncAtMs: prefs.getInt(_kLastAt),
     );
-    if (state.isNasConnected) {
+    if (state.isSyncConnected) {
       await syncNow();
     }
   }
@@ -178,6 +210,41 @@ class SyncController extends Notifier<SyncState> {
     );
   }
 
+  Future<SyncResult> bindWebDav(WebDavConfig config) async {
+    final normalizedUrl = WebDavBackend.normalizeUrl(config.serverUrl);
+    final dir = config.remoteDir.trim().isEmpty
+        ? 'iSubscribe'
+        : config.remoteDir.trim();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kMode, SyncMode.webdav.name);
+    await prefs.setString(_kWebdavUrl, normalizedUrl);
+    await prefs.setString(_kWebdavDir, dir);
+    await prefs.setString(_kWebdavUser, config.username.trim());
+    await prefs.setString(_kWebdavPass, config.password);
+
+    state = state.copyWith(
+      mode: SyncMode.webdav,
+      webdavUrl: normalizedUrl,
+      webdavDir: dir,
+      webdavUsername: config.username.trim(),
+      webdavPassword: config.password,
+      status: SyncRunStatus.idle,
+    );
+
+    return syncNow();
+  }
+
+  Future<void> disconnectWebDav() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kMode, SyncMode.localOnly.name);
+    await prefs.remove(_kWebdavPass);
+    state = state.copyWith(
+      mode: SyncMode.localOnly,
+      webdavPassword: '',
+      status: SyncRunStatus.idle,
+    );
+  }
+
   Future<void> resetIcsToken() async {
     if (!state.isNasConnected) return;
     final newPath = await SelfHostedBackend.resetIcsToken(
@@ -190,7 +257,7 @@ class SyncController extends Notifier<SyncState> {
   }
 
   void scheduleSyncAfterMutation() {
-    if (!state.isNasConnected) return;
+    if (!state.isSyncConnected) return;
     _debounce?.cancel();
     _debounce = Timer(const Duration(seconds: 2), () {
       syncNow();
@@ -218,6 +285,7 @@ class SyncController extends Notifier<SyncState> {
         );
         final subs = await db.getAllNonDeletedSubscriptions();
         await NotificationService.instance.rescheduleAll(subs);
+        await WidgetSnapshotService.syncFromDatabase(db);
       } else {
         state = state.copyWith(
           status: SyncRunStatus.error,
@@ -277,7 +345,14 @@ class SyncController extends Notifier<SyncState> {
           },
         );
       case SyncMode.webdav:
-        return const WebDavBackendStub();
+        return WebDavBackend(
+          config: WebDavConfig(
+            serverUrl: state.webdavUrl,
+            remoteDir: state.webdavDir,
+            username: state.webdavUsername,
+            password: state.webdavPassword,
+          ),
+        );
     }
   }
 }

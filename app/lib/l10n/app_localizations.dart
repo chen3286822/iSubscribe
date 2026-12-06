@@ -782,13 +782,13 @@ abstract class AppLocalizations {
   /// No description provided for @syncModeWebdav.
   ///
   /// In zh, this message translates to:
-  /// **'WebDAV 网盘同步（Phase 2）'**
+  /// **'WebDAV 网盘同步'**
   String get syncModeWebdav;
 
   /// No description provided for @syncModeWebdavDesc.
   ///
   /// In zh, this message translates to:
-  /// **'将在 Phase 2 支持坚果云、群晖 WebDAV 与 Nextcloud。'**
+  /// **'兼容坚果云、群晖 WebDAV 与 Nextcloud，无需部署 Docker 即可多端同步。'**
   String get syncModeWebdavDesc;
 
   /// No description provided for @nasServerUrl.
@@ -1144,6 +1144,546 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'{count} 项'**
   String itemsCount(int count);
+
+  /// No description provided for @webdavServerUrl.
+  ///
+  /// In zh, this message translates to:
+  /// **'WebDAV 地址'**
+  String get webdavServerUrl;
+
+  /// No description provided for @webdavUrlHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'例如 https://dav.jianguoyun.com/dav 或群晖 WebDAV 地址'**
+  String get webdavUrlHint;
+
+  /// No description provided for @webdavRemoteDir.
+  ///
+  /// In zh, this message translates to:
+  /// **'远程同步目录'**
+  String get webdavRemoteDir;
+
+  /// No description provided for @webdavPasswordHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'应用专用密码 / 授权码'**
+  String get webdavPasswordHint;
+
+  /// No description provided for @webdavSaveAndSync.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存并立即同步'**
+  String get webdavSaveAndSync;
+
+  /// No description provided for @webdavDisconnect.
+  ///
+  /// In zh, this message translates to:
+  /// **'断开 WebDAV'**
+  String get webdavDisconnect;
+
+  /// No description provided for @webdavConnectedLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'已连接 WebDAV：{user} ({dir})'**
+  String webdavConnectedLabel(String user, String dir);
+
+  /// No description provided for @webdavSyncedBadge.
+  ///
+  /// In zh, this message translates to:
+  /// **'WebDAV 已同步'**
+  String get webdavSyncedBadge;
+
+  /// No description provided for @smartIntegrationsSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'智能录入与服务端增强'**
+  String get smartIntegrationsSection;
+
+  /// No description provided for @nasNotifiersTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'NAS 全渠道推送（Bark / Webhook / 邮件）'**
+  String get nasNotifiersTitle;
+
+  /// No description provided for @nasNotifiersDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'配置扣费倒计时推送与每月 1 日月度账单汇总邮件'**
+  String get nasNotifiersDesc;
+
+  /// No description provided for @aiConfigTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'AI 截图与账单识别配置'**
+  String get aiConfigTitle;
+
+  /// No description provided for @aiConfigDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'支持 DeepSeek / OpenAI / Gemini / 本地 Ollama'**
+  String get aiConfigDesc;
+
+  /// No description provided for @imapScannerTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'NAS 邮箱账单自动扫描 (IMAP)'**
+  String get imapScannerTitle;
+
+  /// No description provided for @imapScannerDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'定时只读扫描账单邮件并生成待确认订阅草稿箱'**
+  String get imapScannerDesc;
+
+  /// No description provided for @nasRequiredNotice.
+  ///
+  /// In zh, this message translates to:
+  /// **'该功能由自托管 NAS 服务端驱动，请先在设置页连接 NAS。'**
+  String get nasRequiredNotice;
+
+  /// No description provided for @goToSettings.
+  ///
+  /// In zh, this message translates to:
+  /// **'前往设置'**
+  String get goToSettings;
+
+  /// No description provided for @addNotifierChannel.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加推送渠道'**
+  String get addNotifierChannel;
+
+  /// No description provided for @editNotifierChannel.
+  ///
+  /// In zh, this message translates to:
+  /// **'编辑推送渠道'**
+  String get editNotifierChannel;
+
+  /// No description provided for @sendMonthlySummaryNow.
+  ///
+  /// In zh, this message translates to:
+  /// **'发送本月账单汇总'**
+  String get sendMonthlySummaryNow;
+
+  /// No description provided for @monthlySummarySent.
+  ///
+  /// In zh, this message translates to:
+  /// **'已向 {count} 个渠道发送月度账单汇总'**
+  String monthlySummarySent(int count);
+
+  /// No description provided for @notifierTypeLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'渠道类型'**
+  String get notifierTypeLabel;
+
+  /// No description provided for @notifierNameLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'渠道名称'**
+  String get notifierNameLabel;
+
+  /// No description provided for @notifierEnabledLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'启用该推送渠道'**
+  String get notifierEnabledLabel;
+
+  /// No description provided for @monthlySummaryEnabledLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'每月 1 日接收月度账单汇总'**
+  String get monthlySummaryEnabledLabel;
+
+  /// No description provided for @testPushButton.
+  ///
+  /// In zh, this message translates to:
+  /// **'测试推送'**
+  String get testPushButton;
+
+  /// No description provided for @testPushSuccess.
+  ///
+  /// In zh, this message translates to:
+  /// **'测试通知发送成功'**
+  String get testPushSuccess;
+
+  /// No description provided for @noNotifiersYet.
+  ///
+  /// In zh, this message translates to:
+  /// **'尚未配置任何推送渠道'**
+  String get noNotifiersYet;
+
+  /// No description provided for @barkServerUrlLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'Bark 服务器地址'**
+  String get barkServerUrlLabel;
+
+  /// No description provided for @barkDeviceKeyLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'Bark Device Key'**
+  String get barkDeviceKeyLabel;
+
+  /// No description provided for @barkGroupLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'通知分组名称'**
+  String get barkGroupLabel;
+
+  /// No description provided for @webhookPresetLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'Webhook 模板预设'**
+  String get webhookPresetLabel;
+
+  /// No description provided for @webhookUrlLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'Webhook 地址'**
+  String get webhookUrlLabel;
+
+  /// No description provided for @webhookSecretLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'Bearer 密钥（可选）'**
+  String get webhookSecretLabel;
+
+  /// No description provided for @telegramChatIdLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'Telegram Chat ID'**
+  String get telegramChatIdLabel;
+
+  /// No description provided for @smtpHostLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'SMTP 服务器'**
+  String get smtpHostLabel;
+
+  /// No description provided for @smtpPortLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'端口'**
+  String get smtpPortLabel;
+
+  /// No description provided for @smtpUsernameLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'发件账号'**
+  String get smtpUsernameLabel;
+
+  /// No description provided for @smtpPasswordLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'邮箱密码 / 授权码'**
+  String get smtpPasswordLabel;
+
+  /// No description provided for @smtpPasswordKeepHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'已保存密钥，留空则保持不变'**
+  String get smtpPasswordKeepHint;
+
+  /// No description provided for @smtpFromLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'发件人地址'**
+  String get smtpFromLabel;
+
+  /// No description provided for @smtpToLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'收件人地址（多个逗号分隔）'**
+  String get smtpToLabel;
+
+  /// No description provided for @smtpUseTlsLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'启用 TLS / STARTTLS 加密'**
+  String get smtpUseTlsLabel;
+
+  /// No description provided for @aiProviderPresetLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'快速填充模型预设'**
+  String get aiProviderPresetLabel;
+
+  /// No description provided for @aiBaseUrlLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'OpenAI 兼容 Base URL'**
+  String get aiBaseUrlLabel;
+
+  /// No description provided for @aiApiKeyLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'API Key（本地 Ollama 可留空）'**
+  String get aiApiKeyLabel;
+
+  /// No description provided for @aiModelLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'模型名称'**
+  String get aiModelLabel;
+
+  /// No description provided for @aiTestConnection.
+  ///
+  /// In zh, this message translates to:
+  /// **'测试模型连接'**
+  String get aiTestConnection;
+
+  /// No description provided for @aiSaveConfig.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存 AI 配置'**
+  String get aiSaveConfig;
+
+  /// No description provided for @aiNotConfiguredHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'尚未配置 AI 模型：图片截图识别需配置视觉模型，纯文本可直接使用本地离线快速解析。'**
+  String get aiNotConfiguredHint;
+
+  /// No description provided for @aiOfflineFallbackHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前未配置 AI API，将使用本地离线规则解析文本'**
+  String get aiOfflineFallbackHint;
+
+  /// No description provided for @aiImportTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'AI 智能识别导入'**
+  String get aiImportTitle;
+
+  /// No description provided for @aiInputTextTab.
+  ///
+  /// In zh, this message translates to:
+  /// **'账单文本'**
+  String get aiInputTextTab;
+
+  /// No description provided for @aiInputImageTab.
+  ///
+  /// In zh, this message translates to:
+  /// **'扣费截图'**
+  String get aiInputImageTab;
+
+  /// No description provided for @aiPasteTextHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'粘贴支付宝/微信/Apple 账单通知、银行短信或英文收据全文...'**
+  String get aiPasteTextHint;
+
+  /// No description provided for @aiPickImageButton.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择账单截图'**
+  String get aiPickImageButton;
+
+  /// No description provided for @aiChangeImageButton.
+  ///
+  /// In zh, this message translates to:
+  /// **'更换截图'**
+  String get aiChangeImageButton;
+
+  /// No description provided for @aiAnalyzeButton.
+  ///
+  /// In zh, this message translates to:
+  /// **'开始智能识别'**
+  String get aiAnalyzeButton;
+
+  /// No description provided for @aiAnalyzing.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在识别解析...'**
+  String get aiAnalyzing;
+
+  /// No description provided for @aiResultTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'识别结果预览'**
+  String get aiResultTitle;
+
+  /// No description provided for @aiConfidenceLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'识别置信度 {percent}%'**
+  String aiConfidenceLabel(int percent);
+
+  /// No description provided for @aiApplyToForm.
+  ///
+  /// In zh, this message translates to:
+  /// **'预填到订阅表单'**
+  String get aiApplyToForm;
+
+  /// No description provided for @aiModeBadgeModel.
+  ///
+  /// In zh, this message translates to:
+  /// **'AI 模型解析'**
+  String get aiModeBadgeModel;
+
+  /// No description provided for @aiModeBadgeLocal.
+  ///
+  /// In zh, this message translates to:
+  /// **'本地规则解析'**
+  String get aiModeBadgeLocal;
+
+  /// No description provided for @imapPresetsLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'常见邮箱快速预设'**
+  String get imapPresetsLabel;
+
+  /// No description provided for @imapEnableLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'开启 NAS 定时只读扫描'**
+  String get imapEnableLabel;
+
+  /// No description provided for @imapHostLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'IMAP 服务器地址'**
+  String get imapHostLabel;
+
+  /// No description provided for @imapPortLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'IMAP 端口'**
+  String get imapPortLabel;
+
+  /// No description provided for @imapTlsLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'使用 SSL/TLS 加密 (993)'**
+  String get imapTlsLabel;
+
+  /// No description provided for @imapUsernameLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'邮箱账号'**
+  String get imapUsernameLabel;
+
+  /// No description provided for @imapPasswordLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'邮箱授权码（非登录密码）'**
+  String get imapPasswordLabel;
+
+  /// No description provided for @imapPasswordKeepHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'已保存授权码，留空则保持不变'**
+  String get imapPasswordKeepHint;
+
+  /// No description provided for @imapMailboxLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'扫描文件夹'**
+  String get imapMailboxLabel;
+
+  /// No description provided for @imapIntervalLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'扫描间隔（分钟）'**
+  String get imapIntervalLabel;
+
+  /// No description provided for @imapLookbackLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'回溯天数'**
+  String get imapLookbackLabel;
+
+  /// No description provided for @imapFiltersLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'发件人关键词过滤（逗号分隔，留空扫描全部）'**
+  String get imapFiltersLabel;
+
+  /// No description provided for @imapFiltersHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'例如 apple.com, stripe.com, paypal.com, alipay.com'**
+  String get imapFiltersHint;
+
+  /// No description provided for @imapSaveConfig.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存扫描配置'**
+  String get imapSaveConfig;
+
+  /// No description provided for @imapScanNow.
+  ///
+  /// In zh, this message translates to:
+  /// **'立即只读扫描'**
+  String get imapScanNow;
+
+  /// No description provided for @imapScanResult.
+  ///
+  /// In zh, this message translates to:
+  /// **'已扫描 {scanned} 封邮件，新增 {created} 条待确认草稿'**
+  String imapScanResult(int scanned, int created);
+
+  /// No description provided for @imapLastScanLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'上次扫描：{time}'**
+  String imapLastScanLabel(String time);
+
+  /// No description provided for @draftInboxTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'待确认订阅草稿箱'**
+  String get draftInboxTitle;
+
+  /// No description provided for @draftInboxEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂无待确认的订阅草稿'**
+  String get draftInboxEmpty;
+
+  /// No description provided for @draftInboxEmptyDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'在 NAS 开启邮箱只读扫描后，识别到的账单收据将自动出现在这里等待你审核入库。'**
+  String get draftInboxEmptyDesc;
+
+  /// No description provided for @draftReviewImport.
+  ///
+  /// In zh, this message translates to:
+  /// **'审核并入库'**
+  String get draftReviewImport;
+
+  /// No description provided for @draftDismiss.
+  ///
+  /// In zh, this message translates to:
+  /// **'忽略'**
+  String get draftDismiss;
+
+  /// No description provided for @draftSourceSender.
+  ///
+  /// In zh, this message translates to:
+  /// **'发件人'**
+  String get draftSourceSender;
+
+  /// No description provided for @draftReceivedDate.
+  ///
+  /// In zh, this message translates to:
+  /// **'收件日期'**
+  String get draftReceivedDate;
+
+  /// No description provided for @draftSubject.
+  ///
+  /// In zh, this message translates to:
+  /// **'邮件主题'**
+  String get draftSubject;
+
+  /// No description provided for @draftPendingBadge.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 条待确认'**
+  String draftPendingBadge(int count);
 }
 
 class _AppLocalizationsDelegate

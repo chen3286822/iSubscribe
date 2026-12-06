@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/security/app_lock_service.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widget/widget_snapshot_service.dart';
 import '../../l10n/app_localizations.dart';
 import '../../sync/sync_controller.dart';
 import '../../sync/sync_provider.dart';
@@ -21,6 +22,16 @@ class AppShell extends ConsumerStatefulWidget {
 class _AppShellState extends ConsumerState<AppShell> {
   final _pinController = TextEditingController();
   String? _pinError;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final db = ref.read(appDatabaseProvider);
+      WidgetSnapshotService.syncFromDatabase(db);
+    });
+  }
 
   @override
   void dispose() {
@@ -294,6 +305,9 @@ class _SyncStatusPill extends ConsumerWidget {
     } else if (syncState.status == SyncRunStatus.error) {
       dotColor = AppTheme.appleRed;
       label = l10n.syncErrorBadge;
+    } else if (syncState.isWebdavConnected) {
+      dotColor = AppTheme.appleGreen;
+      label = l10n.webdavSyncedBadge;
     } else {
       dotColor = AppTheme.appleGreen;
       label = l10n.syncConnectedBadge;
@@ -301,7 +315,7 @@ class _SyncStatusPill extends ConsumerWidget {
 
     return InkWell(
       borderRadius: BorderRadius.circular(14),
-      onTap: syncState.isNasConnected
+      onTap: syncState.isSyncConnected
           ? () => ref.read(syncControllerProvider.notifier).syncNow()
           : () => context.go('/settings'),
       child: Container(
@@ -331,7 +345,7 @@ class _SyncStatusPill extends ConsumerWidget {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            if (syncState.isNasConnected)
+            if (syncState.isSyncConnected)
               const Icon(CupertinoIcons.refresh, size: 14),
           ],
         ),

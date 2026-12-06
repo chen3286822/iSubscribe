@@ -11,6 +11,7 @@ import '../../core/security/app_lock_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/brand_icon_helper.dart';
 import '../../l10n/app_localizations.dart';
+import '../../sync/nas_phase23_api.dart';
 
 class SubscriptionsScreen extends ConsumerStatefulWidget {
   const SubscriptionsScreen({super.key});
@@ -29,6 +30,8 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final subsAsync = ref.watch(subscriptionsStreamProvider);
+    final pendingDrafts =
+        ref.watch(pendingDraftCountProvider).asData?.value ?? 0;
     final cats = ref.watch(categoriesStreamProvider).asData?.value ?? [];
     final converter = ref.watch(currencyConverterProvider);
     final useMyShare = ref.watch(useMyShareProvider);
@@ -57,6 +60,20 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
           style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 24),
         ),
         actions: [
+          IconButton(
+            tooltip: l10n.aiImportTitle,
+            icon: const Icon(CupertinoIcons.sparkles),
+            onPressed: () => context.push('/subscriptions/ai-import'),
+          ),
+          IconButton(
+            tooltip: l10n.draftInboxTitle,
+            icon: Badge(
+              isLabelVisible: pendingDrafts > 0,
+              label: Text('$pendingDrafts'),
+              child: const Icon(CupertinoIcons.tray),
+            ),
+            onPressed: () => context.push('/subscriptions/drafts'),
+          ),
           Padding(
             padding: const EdgeInsets.only(right: 12),
             child: FilledButton.icon(

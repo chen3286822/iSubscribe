@@ -16,14 +16,22 @@ import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/brand_icon_cache.dart';
 import '../../core/theme/brand_icon_helper.dart';
+import '../../core/widget/widget_snapshot_service.dart';
 import '../../core/widgets/apple_date_picker.dart';
 import '../../l10n/app_localizations.dart';
+import '../../sync/nas_phase23_api.dart';
 import '../../sync/sync_controller.dart';
+import 'subscription_prefill.dart';
 
 class SubscriptionFormScreen extends ConsumerStatefulWidget {
-  const SubscriptionFormScreen({super.key, this.subscriptionId});
+  const SubscriptionFormScreen({
+    super.key,
+    this.subscriptionId,
+    this.prefill,
+  });
 
   final String? subscriptionId;
+  final SubscriptionPrefill? prefill;
 
   @override
   ConsumerState<SubscriptionFormScreen> createState() =>
@@ -85,7 +93,64 @@ class _SubscriptionFormScreenState
     if (widget.subscriptionId != null) {
       _nextBillingManuallyEdited = true;
       _loadExisting();
+    } else if (widget.prefill != null) {
+      _applyPrefill(widget.prefill!);
     }
+  }
+
+  void _applyPrefill(SubscriptionPrefill p) {
+    if (p.name != null && p.name!.isNotEmpty) {
+      _nameCtrl.text = p.name!;
+    }
+    if (p.price != null) {
+      _priceCtrl.text = p.price!.toString();
+    }
+    if (p.renewalPrice != null) {
+      _renewalPriceCtrl.text = p.renewalPrice!.toString();
+    }
+    if (p.voucherAmount != null) {
+      _voucherAmountCtrl.text = p.voucherAmount!.toString();
+    }
+    if (p.currency != null && p.currency!.isNotEmpty) {
+      _currency = p.currency!;
+    }
+    if (p.subscriptionType != null && p.subscriptionType!.isNotEmpty) {
+      _subscriptionType = p.subscriptionType!;
+    }
+    if (p.renewalMode != null && p.renewalMode!.isNotEmpty) {
+      _renewalMode = p.renewalMode!;
+    }
+    if (p.billingCycleUnit != null && p.billingCycleUnit!.isNotEmpty) {
+      _cycleUnit = p.billingCycleUnit!;
+    }
+    if (p.billingCycleCount != null && p.billingCycleCount! > 0) {
+      _cycleCountCtrl.text = p.billingCycleCount!.toString();
+    }
+    if (p.startDate != null) {
+      _startDate = p.startDate!;
+    }
+    if (p.nextBillingDate != null) {
+      _nextBillingDate = p.nextBillingDate;
+      _nextBillingManuallyEdited = true;
+    } else {
+      _recomputeNextBillingIfAuto();
+    }
+    if (p.trialEndDate != null) {
+      _trialEndDate = p.trialEndDate;
+    }
+    if (p.url != null && p.url!.isNotEmpty) {
+      _urlCtrl.text = p.url!;
+      _iconUrl = BrandIconCache.defaultIconUrlForServiceUrl(p.url);
+    }
+    if (p.notes != null && p.notes!.isNotEmpty) {
+      _notesCtrl.text = p.notes!;
+    }
+    if (p.providerKey != null) _providerKey = p.providerKey;
+    if (p.iconName != null && p.iconName!.isNotEmpty) _iconName = p.iconName!;
+    if (p.brandColor != null && p.brandColor!.isNotEmpty) {
+      _brandColor = p.brandColor!;
+    }
+    if (p.categoryId != null) _categoryId = p.categoryId;
   }
 
   void _recomputeNextBillingIfAuto() {
@@ -220,6 +285,36 @@ class _SubscriptionFormScreenState
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
                 children: [
+                  if (widget.subscriptionId == null && widget.prefill == null) ...[
+                    Card(
+                      child: ListTile(
+                        leading: Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            color: AppTheme.appleBlue.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Icon(
+                            CupertinoIcons.sparkles,
+                            color: AppTheme.appleBlue,
+                            size: 18,
+                          ),
+                        ),
+                        title: Text(
+                          l10n.aiImportTitle,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        subtitle: Text(
+                          l10n.aiConfigDesc,
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                        trailing: const Icon(CupertinoIcons.chevron_right, size: 16),
+                        onTap: () => context.pushReplacement('/subscriptions/ai-import'),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
                   if (widget.subscriptionId == null) ...[
                     Card(
                       child: Padding(
@@ -547,7 +642,37 @@ class _SubscriptionFormScreenState
                                   setState(() => _renewalMode = v.first),
                             ),
                           ],
-                          if (widget.subscriptionId == null) ...[
+                          if (widget.subscriptionId == null && widget.prefill == null) ...[
+                    Card(
+                      child: ListTile(
+                        leading: Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            color: AppTheme.appleBlue.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Icon(
+                            CupertinoIcons.sparkles,
+                            color: AppTheme.appleBlue,
+                            size: 18,
+                          ),
+                        ),
+                        title: Text(
+                          l10n.aiImportTitle,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        subtitle: Text(
+                          l10n.aiConfigDesc,
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                        trailing: const Icon(CupertinoIcons.chevron_right, size: 16),
+                        onTap: () => context.pushReplacement('/subscriptions/ai-import'),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  if (widget.subscriptionId == null) ...[
                             const SizedBox(height: 8),
                             CheckboxListTile(
                               contentPadding: EdgeInsets.zero,
@@ -1089,6 +1214,21 @@ class _SubscriptionFormScreenState
 
     final allSubs = await db.getAllNonDeletedSubscriptions();
     await NotificationService.instance.rescheduleAll(allSubs);
+    await WidgetSnapshotService.syncFromDatabase(db);
+    final draftId = widget.prefill?.sourceDraftId;
+    if (draftId != null) {
+      final sync = ref.read(syncControllerProvider);
+      if (sync.isNasConnected) {
+        try {
+          await NasPhase23Api.confirmDraft(
+            serverUrl: sync.serverUrl,
+            token: sync.token,
+            id: draftId,
+          );
+          ref.invalidate(pendingDraftCountProvider);
+        } catch (_) {}
+      }
+    }
     ref.read(syncControllerProvider.notifier).scheduleSyncAfterMutation();
     if (mounted) {
       context.pop();

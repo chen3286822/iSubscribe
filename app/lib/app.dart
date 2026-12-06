@@ -7,10 +7,16 @@ import 'core/theme/app_theme.dart';
 import 'features/analytics/analytics_screen.dart';
 import 'features/calendar/calendar_screen.dart';
 import 'features/dashboard/dashboard_screen.dart';
+import 'features/settings/ai_settings_screen.dart';
+import 'features/settings/imap_settings_screen.dart';
+import 'features/settings/notifier_settings_screen.dart';
 import 'features/settings/settings_screen.dart';
 import 'features/shell/app_shell.dart';
+import 'features/subscriptions/ai_import_screen.dart';
+import 'features/subscriptions/draft_inbox_screen.dart';
 import 'features/subscriptions/subscription_detail_screen.dart';
 import 'features/subscriptions/subscription_form_screen.dart';
+import 'features/subscriptions/subscription_prefill.dart';
 import 'features/subscriptions/subscriptions_screen.dart';
 import 'l10n/app_localizations.dart';
 
@@ -39,7 +45,17 @@ final _routerProvider = Provider<GoRouter>((ref) {
                 routes: [
                   GoRoute(
                     path: 'new',
-                    builder: (_, _) => const SubscriptionFormScreen(),
+                    builder: (_, state) => SubscriptionFormScreen(
+                      prefill: state.extra as SubscriptionPrefill?,
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'ai-import',
+                    builder: (_, _) => const AiImportScreen(),
+                  ),
+                  GoRoute(
+                    path: 'drafts',
+                    builder: (_, _) => const DraftInboxScreen(),
                   ),
                   GoRoute(
                     path: ':id',
@@ -80,6 +96,20 @@ final _routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: '/settings',
                 builder: (_, _) => const SettingsScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'notifiers',
+                    builder: (_, _) => const NotifierSettingsScreen(),
+                  ),
+                  GoRoute(
+                    path: 'ai',
+                    builder: (_, _) => const AiSettingsScreen(),
+                  ),
+                  GoRoute(
+                    path: 'imap',
+                    builder: (_, _) => const ImapSettingsScreen(),
+                  ),
+                ],
               ),
             ],
           ),

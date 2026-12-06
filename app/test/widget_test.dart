@@ -7,6 +7,7 @@ import 'package:isubscribe/app.dart';
 import 'package:isubscribe/core/database/app_database.dart';
 import 'package:isubscribe/core/theme/app_theme.dart';
 import 'package:isubscribe/features/settings/settings_screen.dart';
+import 'package:isubscribe/features/subscriptions/ai_import_screen.dart';
 import 'package:isubscribe/features/subscriptions/subscription_form_screen.dart';
 import 'package:isubscribe/l10n/app_localizations.dart';
 import 'package:isubscribe/sync/sync_controller.dart';
@@ -100,6 +101,83 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 50));
     await testDb.close();
+    await tester.pump(const Duration(milliseconds: 50));
+  });
+
+  testWidgets('Settings reveals WebDAV config panel and Smart Integrations section', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final testDb = AppDatabase(NativeDatabase.memory());
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(testDb),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          locale: const Locale('zh'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: const SettingsScreen(),
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    // Tap WebDAV radio option to reveal WebDAV fields
+    await tester.tap(find.text('WebDAV 网盘同步'));
+    await tester.pumpAndSettle();
+    expect(find.text('WebDAV 地址'), findsOneWidget);
+    expect(find.text('保存并立即同步'), findsOneWidget);
+
+    // Scroll to Smart Integrations section
+    await tester.scrollUntilVisible(
+      find.text('智能录入与服务端增强'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('NAS 全渠道推送（Bark / Webhook / 邮件）'), findsOneWidget);
+    expect(find.text('AI 截图与账单识别配置'), findsOneWidget);
+    expect(find.text('NAS 邮箱账单自动扫描 (IMAP)'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 50));
+    await testDb.close();
+    await tester.pump(const Duration(milliseconds: 50));
+  });
+
+  testWidgets('AiImportScreen parses pasted bill text offline without API key', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          locale: const Locale('zh'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: const AiImportScreen(),
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byType(TextField),
+      'Apple 收据：iCloud+ 200GB 每月自动续费 ¥21.00',
+    );
+    await tester.pump();
+
+    await tester.tap(find.text('开始智能识别'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('识别结果预览'), findsOneWidget);
+    expect(find.text('¥21.00 CNY · 1 month'), findsOneWidget);
+    expect(find.text('预填到订阅表单'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 50));
   });
 }

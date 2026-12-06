@@ -369,11 +369,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'Connect to your own NAS backend for multi-device delta sync and .ics calendar feeds.';
 
   @override
-  String get syncModeWebdav => 'WebDAV Sync (Phase 2)';
+  String get syncModeWebdav => 'WebDAV Sync';
 
   @override
   String get syncModeWebdavDesc =>
-      'Coming in Phase 2 for Nextcloud, Synology WebDAV, and Jianguoyun.';
+      'Sync across devices via Jianguoyun, Synology WebDAV, or Nextcloud without Docker.';
 
   @override
   String get nasServerUrl => 'NAS Server URL';
@@ -561,5 +561,301 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String itemsCount(int count) {
     return '$count items';
+  }
+
+  @override
+  String get webdavServerUrl => 'WebDAV URL';
+
+  @override
+  String get webdavUrlHint =>
+      'e.g. https://dav.jianguoyun.com/dav or Synology WebDAV URL';
+
+  @override
+  String get webdavRemoteDir => 'Remote Folder';
+
+  @override
+  String get webdavPasswordHint => 'App-specific password / token';
+
+  @override
+  String get webdavSaveAndSync => 'Save & Sync Now';
+
+  @override
+  String get webdavDisconnect => 'Disconnect WebDAV';
+
+  @override
+  String webdavConnectedLabel(String user, String dir) {
+    return 'WebDAV connected: $user ($dir)';
+  }
+
+  @override
+  String get webdavSyncedBadge => 'WebDAV Synced';
+
+  @override
+  String get smartIntegrationsSection => 'Smart Import & Server Add-ons';
+
+  @override
+  String get nasNotifiersTitle =>
+      'NAS Multi-Channel Push (Bark / Webhook / Email)';
+
+  @override
+  String get nasNotifiersDesc =>
+      'Configure renewal alerts and 1st-of-month billing summary emails';
+
+  @override
+  String get aiConfigTitle => 'AI Receipt & Screenshot Recognition';
+
+  @override
+  String get aiConfigDesc =>
+      'Supports DeepSeek, OpenAI, Gemini, and local Ollama';
+
+  @override
+  String get imapScannerTitle => 'NAS IMAP Email Bill Scanner';
+
+  @override
+  String get imapScannerDesc =>
+      'Periodically scan billing emails read-only into the Draft Inbox';
+
+  @override
+  String get nasRequiredNotice =>
+      'This feature runs on your self-hosted NAS server. Connect your NAS in Settings first.';
+
+  @override
+  String get goToSettings => 'Go to Settings';
+
+  @override
+  String get addNotifierChannel => 'Add Push Channel';
+
+  @override
+  String get editNotifierChannel => 'Edit Push Channel';
+
+  @override
+  String get sendMonthlySummaryNow => 'Send Monthly Summary Now';
+
+  @override
+  String monthlySummarySent(int count) {
+    return 'Monthly summary sent to $count channel(s)';
+  }
+
+  @override
+  String get notifierTypeLabel => 'Channel Type';
+
+  @override
+  String get notifierNameLabel => 'Channel Name';
+
+  @override
+  String get notifierEnabledLabel => 'Enable this channel';
+
+  @override
+  String get monthlySummaryEnabledLabel => 'Send 1st-of-month billing summary';
+
+  @override
+  String get testPushButton => 'Test Push';
+
+  @override
+  String get testPushSuccess => 'Test notification delivered';
+
+  @override
+  String get noNotifiersYet => 'No push channels configured yet';
+
+  @override
+  String get barkServerUrlLabel => 'Bark Server URL';
+
+  @override
+  String get barkDeviceKeyLabel => 'Bark Device Key';
+
+  @override
+  String get barkGroupLabel => 'Notification Group';
+
+  @override
+  String get webhookPresetLabel => 'Webhook Preset';
+
+  @override
+  String get webhookUrlLabel => 'Webhook URL';
+
+  @override
+  String get webhookSecretLabel => 'Bearer Secret (Optional)';
+
+  @override
+  String get telegramChatIdLabel => 'Telegram Chat ID';
+
+  @override
+  String get smtpHostLabel => 'SMTP Host';
+
+  @override
+  String get smtpPortLabel => 'Port';
+
+  @override
+  String get smtpUsernameLabel => 'Username';
+
+  @override
+  String get smtpPasswordLabel => 'Password / App Password';
+
+  @override
+  String get smtpPasswordKeepHint =>
+      'Secret saved; leave blank to keep existing';
+
+  @override
+  String get smtpFromLabel => 'From Address';
+
+  @override
+  String get smtpToLabel => 'To Addresses (comma-separated)';
+
+  @override
+  String get smtpUseTlsLabel => 'Use TLS / STARTTLS';
+
+  @override
+  String get aiProviderPresetLabel => 'Quick Provider Presets';
+
+  @override
+  String get aiBaseUrlLabel => 'OpenAI-Compatible Base URL';
+
+  @override
+  String get aiApiKeyLabel => 'API Key (optional for local Ollama)';
+
+  @override
+  String get aiModelLabel => 'Model Name';
+
+  @override
+  String get aiTestConnection => 'Test Connection';
+
+  @override
+  String get aiSaveConfig => 'Save AI Config';
+
+  @override
+  String get aiNotConfiguredHint =>
+      'AI model not configured: vision models are required for screenshots, while plain text works offline via local rules.';
+
+  @override
+  String get aiOfflineFallbackHint =>
+      'No AI API configured — text will be parsed offline using local rules';
+
+  @override
+  String get aiImportTitle => 'AI Smart Bill Import';
+
+  @override
+  String get aiInputTextTab => 'Bill Text';
+
+  @override
+  String get aiInputImageTab => 'Screenshot';
+
+  @override
+  String get aiPasteTextHint =>
+      'Paste Alipay/WeChat/Apple receipt text, SMS alerts, or invoice details...';
+
+  @override
+  String get aiPickImageButton => 'Choose Receipt Screenshot';
+
+  @override
+  String get aiChangeImageButton => 'Change Screenshot';
+
+  @override
+  String get aiAnalyzeButton => 'Analyze & Extract';
+
+  @override
+  String get aiAnalyzing => 'Analyzing...';
+
+  @override
+  String get aiResultTitle => 'Extracted Preview';
+
+  @override
+  String aiConfidenceLabel(int percent) {
+    return 'Confidence $percent%';
+  }
+
+  @override
+  String get aiApplyToForm => 'Prefill Subscription Form';
+
+  @override
+  String get aiModeBadgeModel => 'AI Model';
+
+  @override
+  String get aiModeBadgeLocal => 'Local Rules';
+
+  @override
+  String get imapPresetsLabel => 'Common Email Presets';
+
+  @override
+  String get imapEnableLabel => 'Enable Scheduled Read-Only Scan';
+
+  @override
+  String get imapHostLabel => 'IMAP Host';
+
+  @override
+  String get imapPortLabel => 'IMAP Port';
+
+  @override
+  String get imapTlsLabel => 'Use SSL/TLS (993)';
+
+  @override
+  String get imapUsernameLabel => 'Email Address';
+
+  @override
+  String get imapPasswordLabel => 'App Password (not login password)';
+
+  @override
+  String get imapPasswordKeepHint =>
+      'Password saved; leave blank to keep existing';
+
+  @override
+  String get imapMailboxLabel => 'Mailbox Folder';
+
+  @override
+  String get imapIntervalLabel => 'Scan Interval (minutes)';
+
+  @override
+  String get imapLookbackLabel => 'Lookback Days';
+
+  @override
+  String get imapFiltersLabel =>
+      'Sender Filters (comma-separated, empty = all)';
+
+  @override
+  String get imapFiltersHint =>
+      'e.g. apple.com, stripe.com, paypal.com, alipay.com';
+
+  @override
+  String get imapSaveConfig => 'Save IMAP Config';
+
+  @override
+  String get imapScanNow => 'Scan Now (Read-Only)';
+
+  @override
+  String imapScanResult(int scanned, int created) {
+    return 'Scanned $scanned email(s), created $created draft(s)';
+  }
+
+  @override
+  String imapLastScanLabel(String time) {
+    return 'Last scan: $time';
+  }
+
+  @override
+  String get draftInboxTitle => 'Subscription Draft Inbox';
+
+  @override
+  String get draftInboxEmpty => 'No pending subscription drafts';
+
+  @override
+  String get draftInboxEmptyDesc =>
+      'Once NAS IMAP read-only scanning is enabled, detected billing receipts will appear here for your review.';
+
+  @override
+  String get draftReviewImport => 'Review & Add';
+
+  @override
+  String get draftDismiss => 'Dismiss';
+
+  @override
+  String get draftSourceSender => 'Sender';
+
+  @override
+  String get draftReceivedDate => 'Received';
+
+  @override
+  String get draftSubject => 'Subject';
+
+  @override
+  String draftPendingBadge(int count) {
+    return '$count pending';
   }
 }
