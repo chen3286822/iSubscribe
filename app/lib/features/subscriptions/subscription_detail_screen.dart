@@ -15,6 +15,7 @@ import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/brand_icon_helper.dart';
 import '../../core/widget/widget_snapshot_service.dart';
+import '../../core/widgets/responsive_layout.dart';
 import '../../l10n/app_localizations.dart';
 import '../../sync/sync_controller.dart';
 import 'tier_renewal_sheet.dart';
@@ -73,9 +74,11 @@ class SubscriptionDetailScreen extends ConsumerWidget {
               ),
             ],
           ),
-          body: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-            children: [
+          body: ResponsivePageBody(
+            maxWidth: 880,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+              children: [
               // Brand Hero
               Card(
                 child: Padding(
@@ -488,6 +491,7 @@ class SubscriptionDetailScreen extends ConsumerWidget {
                 ),
               ),
             ],
+          ),
           ),
         );
       },

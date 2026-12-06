@@ -16,6 +16,7 @@ import '../../core/providers/app_providers.dart';
 import '../../core/security/app_lock_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/transfer/data_transfer_service.dart';
+import '../../core/widgets/responsive_layout.dart';
 import '../../l10n/app_localizations.dart';
 import '../../sync/self_hosted_backend.dart';
 import '../../sync/sync_controller.dart';
@@ -83,9 +84,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 24),
         ),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
-        children: [
+      body: ResponsivePageBody(
+        maxWidth: 880,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
+          children: [
           // 1. Data & Cloud Sync
           _SectionTitle(l10n.syncSection),
           Card(
@@ -425,6 +428,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ),
         ],
+        ),
       ),
     );
   }
@@ -435,6 +439,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     SyncState syncState,
   ) {
     final icsUrl = syncState.fullIcsUrl ?? '';
+    final dirtyCount = ref.watch(pendingDirtyCountProvider).asData?.value ?? 0;
+    final lastSyncText = syncState.lastSyncAtMs != null
+        ? _formatSyncTimestamp(syncState.lastSyncAtMs!)
+        : '—';
+
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -460,8 +469,43 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
             ],
           ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 10,
+            runSpacing: 4,
+            children: [
+              Text(
+                '${l10n.nasLastSyncAt}: $lastSyncText',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+              Text(
+                '${l10n.nasServerVersion}: v${syncState.lastSyncVersion}',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+              Text(
+                dirtyCount > 0
+                    ? l10n.nasPendingUploads(dirtyCount)
+                    : l10n.nasAllUploaded,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: dirtyCount > 0
+                      ? AppTheme.appleOrange
+                      : AppTheme.appleGreen,
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: 10),
-          Row(
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
             children: [
               FilledButton.icon(
                 onPressed: _busy
@@ -475,7 +519,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           setState(() {
                             _busy = false;
                             _statusMsg = res.success
-                                ? '${l10n.syncConnectedBadge} (↑${res.pushedCount} ↓${res.pulledCount})'
+                                ? '${l10n.syncConnectedBadge} · v${res.serverVersion ?? syncState.lastSyncVersion} (↑${res.pushedCount} ↓${res.pulledCount})'
                                 : res.message;
                           });
                         }
@@ -483,7 +527,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 icon: const Icon(CupertinoIcons.refresh, size: 16),
                 label: Text(l10n.syncNow),
               ),
-              const SizedBox(width: 10),
+              OutlinedButton.icon(
+                onPressed: _busy
+                    ? null
+                    : () => _verifyNasCloudData(context, l10n, syncState),
+                icon: const Icon(CupertinoIcons.cloud_upload, size: 16),
+                label: Text(l10n.verifyNasData),
+              ),
               OutlinedButton(
                 onPressed: () =>
                     ref.read(syncControllerProvider.notifier).disconnectNas(),
@@ -493,9 +543,32 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
           if (icsUrl.isNotEmpty) ...[
             const SizedBox(height: 12),
-            Text(
-              l10n.icsCalendarUrl,
-              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+            Row(
+              children: [
+                Text(
+                  l10n.icsCalendarUrl,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                IconButton(
+                  tooltip: l10n.icsSetupGuideTitle,
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(
+                    minWidth: 26,
+                    minHeight: 26,
+                  ),
+                  icon: const Icon(
+                    CupertinoIcons.question_circle,
+                    size: 16,
+                    color: AppTheme.appleBlue,
+                  ),
+                  onPressed: () => _showIcsGuideDialog(context, l10n, icsUrl),
+                ),
+              ],
             ),
             const SizedBox(height: 4),
             SelectableText(icsUrl, style: const TextStyle(fontSize: 12)),
@@ -523,6 +596,159 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ],
             ),
           ],
+        ],
+      ),
+    );
+  }
+
+  String _formatSyncTimestamp(int ms) {
+    final dt = DateTime.fromMillisecondsSinceEpoch(ms);
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${dt.year}-${two(dt.month)}-${two(dt.day)} '
+        '${two(dt.hour)}:${two(dt.minute)}:${two(dt.second)}';
+  }
+
+  Future<void> _verifyNasCloudData(
+    BuildContext context,
+    AppLocalizations l10n,
+    SyncState syncState,
+  ) async {
+    setState(() {
+      _busy = true;
+      _statusMsg = null;
+    });
+    try {
+      final status = await SelfHostedBackend.fetchSyncStatus(
+        serverUrl: syncState.serverUrl,
+        token: syncState.token,
+      );
+      if (!mounted) return;
+      setState(() => _busy = false);
+      if (!context.mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Row(
+            children: [
+              const Icon(
+                CupertinoIcons.checkmark_shield_fill,
+                color: AppTheme.appleGreen,
+                size: 22,
+              ),
+              const SizedBox(width: 8),
+              Expanded(child: Text(l10n.nasCloudDataTitle)),
+            ],
+          ),
+          content: SizedBox(
+            width: 440,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l10n.nasCloudSummary(
+                    status.serverVersion,
+                    status.subscriptionsCount,
+                    status.activeSubscriptionsCount,
+                    status.billingRecordsCount,
+                    status.categoriesCount,
+                  ),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 12),
+                if (status.recentSubscriptions.isEmpty)
+                  Text(
+                    l10n.nasNoRemoteSubscriptions,
+                    style: TextStyle(
+                      color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                    ),
+                  )
+                else
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 280),
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: status.recentSubscriptions.length,
+                      separatorBuilder: (_, _) => const Divider(height: 1),
+                      itemBuilder: (_, i) {
+                        final item = status.recentSubscriptions[i];
+                        final sym = CurrencyConverter.symbolFor(item.currency);
+                        return ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(
+                            item.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          subtitle: Text(item.status),
+                          trailing: Text(
+                            '$sym${item.price.toStringAsFixed(2)}',
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(l10n.confirm),
+            ),
+          ],
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _statusMsg = e.toString();
+        });
+      }
+    }
+  }
+
+  Future<void> _showIcsGuideDialog(
+    BuildContext context,
+    AppLocalizations l10n,
+    String icsUrl,
+  ) async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.icsSetupGuideTitle),
+        content: SizedBox(
+          width: 460,
+          child: SingleChildScrollView(
+            child: SelectableText(
+              l10n.icsSetupGuideBody(icsUrl),
+              style: const TextStyle(height: 1.5, fontSize: 13.5),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: icsUrl));
+              if (ctx.mounted) {
+                Navigator.pop(ctx);
+              }
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(l10n.copiedToClipboard)),
+                );
+              }
+            },
+            child: Text(l10n.copyLink),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(l10n.confirm),
+          ),
         ],
       ),
     );

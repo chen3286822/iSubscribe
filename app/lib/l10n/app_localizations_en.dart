@@ -1022,4 +1022,50 @@ class AppLocalizationsEn extends AppLocalizations {
   String datesManagedByTiersHint(String summary) {
     return 'Expiry & downgrade dates managed by tiers above: $summary';
   }
+
+  @override
+  String get matchingPresetsHint => 'Matching presets (tap to auto-fill)';
+
+  @override
+  String get verifyNasData => 'Inspect Cloud Data';
+
+  @override
+  String get nasCloudDataTitle => 'NAS Cloud Data Verification';
+
+  @override
+  String nasCloudSummary(
+    int version,
+    int subs,
+    int active,
+    int records,
+    int categories,
+  ) {
+    return 'Server v$version · $subs subscriptions ($active active) · $records billing records · $categories categories';
+  }
+
+  @override
+  String get nasLastSyncAt => 'Last Sync';
+
+  @override
+  String get nasServerVersion => 'Sync Version';
+
+  @override
+  String nasPendingUploads(int count) {
+    return '$count pending upload(s)';
+  }
+
+  @override
+  String get nasAllUploaded => 'All local changes uploaded';
+
+  @override
+  String get nasNoRemoteSubscriptions =>
+      'No subscriptions stored on the NAS yet';
+
+  @override
+  String get icsSetupGuideTitle => 'How to Subscribe on Windows / macOS / iOS';
+
+  @override
+  String icsSetupGuideBody(String url) {
+    return 'Your .ics feed URL:\n$url\n\n1. Windows (New Outlook / Win11 Calendar):\nOpen Calendar → Add calendar → Subscribe from web → Paste URL.\nNote: New Outlook fetches feeds via Microsoft cloud servers, so it requires a public HTTPS URL. LAN (192.168.x.x) or Tailscale (100.x.x.x) URLs will not be reachable from Microsoft servers.\n\n2. Windows with LAN / Tailscale Private IP:\n• Mozilla Thunderbird: Calendar tab → New Calendar → On the Network → Paste this .ics URL (connects directly from your PC).\n• Classic Outlook Desktop: Account Settings → Internet Calendars → New → Paste URL.\n• Or open the URL in a browser to download the .ics file and double-click to import once.\n\n3. iPhone / macOS Calendar:\n• iOS: Settings → Apps → Calendar → Calendar Accounts → Add Account → Other → Add Subscribed Calendar.\n• macOS: Calendar app → File → New Calendar Subscription (Cmd+Opt+S) → Paste URL.';
+  }
 }

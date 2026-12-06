@@ -693,6 +693,17 @@ class AppDatabase extends _$AppDatabase {
   Future<List<UserSetting>> getDirtyUserSettings() =>
       (select(userSettings)..where((t) => t.isDirty.equals(true))).get();
 
+  Future<int> getPendingDirtyCount() async {
+    final counts = await Future.wait([
+      (select(subscriptions)..where((t) => t.isDirty.equals(true))).get(),
+      (select(billingRecords)..where((t) => t.isDirty.equals(true))).get(),
+      (select(categories)..where((t) => t.isDirty.equals(true))).get(),
+      (select(paymentMethods)..where((t) => t.isDirty.equals(true))).get(),
+      (select(userSettings)..where((t) => t.isDirty.equals(true))).get(),
+    ]);
+    return counts.fold<int>(0, (sum, list) => sum + list.length);
+  }
+
   Future<void> clearDirtyFlags({
     List<String> subscriptionIds = const [],
     List<String> billingRecordIds = const [],

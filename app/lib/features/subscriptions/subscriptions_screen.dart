@@ -11,6 +11,7 @@ import '../../core/providers/app_providers.dart';
 import '../../core/security/app_lock_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/brand_icon_helper.dart';
+import '../../core/widgets/responsive_layout.dart';
 import '../../l10n/app_localizations.dart';
 import '../../sync/nas_phase23_api.dart';
 
@@ -85,253 +86,286 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
           ),
         ],
       ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-            child: TextField(
-              decoration: InputDecoration(
-                prefixIcon: const Icon(CupertinoIcons.search, size: 18),
-                hintText: l10n.searchHint,
+      body: ResponsivePageBody(
+        maxWidth: 1400,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: TextField(
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(CupertinoIcons.search, size: 18),
+                  hintText: l10n.searchHint,
+                ),
+                onChanged: (v) => setState(() => _search = v),
               ),
-              onChanged: (v) => setState(() => _search = v),
             ),
-          ),
-          SizedBox(
-            height: 40,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              children: [
-                _FilterChip(
-                  label: l10n.allFilter,
-                  selected: _statusFilter == 'all' && _categoryFilter == null,
-                  onTap: () => setState(() {
-                    _statusFilter = 'all';
-                    _categoryFilter = null;
-                  }),
-                ),
-                _FilterChip(
-                  label: l10n.statusActive,
-                  selected: _statusFilter == 'active',
-                  onTap: () => setState(() {
-                    _statusFilter =
-                        _statusFilter == 'active' ? 'all' : 'active';
-                  }),
-                ),
-                _FilterChip(
-                  label: l10n.statusPaused,
-                  selected: _statusFilter == 'paused',
-                  onTap: () => setState(() {
-                    _statusFilter =
-                        _statusFilter == 'paused' ? 'all' : 'paused';
-                  }),
-                ),
-                for (final c in cats)
+            SizedBox(
+              height: 40,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                children: [
                   _FilterChip(
-                    label: c.name,
-                    selected: _categoryFilter == c.id,
+                    label: l10n.allFilter,
+                    selected: _statusFilter == 'all' && _categoryFilter == null,
                     onTap: () => setState(() {
-                      _categoryFilter = _categoryFilter == c.id ? null : c.id;
+                      _statusFilter = 'all';
+                      _categoryFilter = null;
                     }),
                   ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
-          Expanded(
-            child: subsAsync.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => Center(child: Text(e.toString())),
-              data: (_) {
-                if (filtered.isEmpty) {
-                  return Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            CupertinoIcons.layers,
-                            size: 48,
-                            color: Colors.grey,
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            l10n.noSubscriptionsYet,
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          const SizedBox(height: 12),
-                          FilledButton(
-                            onPressed: () => context.push('/subscriptions/new'),
-                            child: Text(l10n.addSubscription),
-                          ),
-                        ],
-                      ),
+                  _FilterChip(
+                    label: l10n.statusActive,
+                    selected: _statusFilter == 'active',
+                    onTap: () => setState(() {
+                      _statusFilter =
+                          _statusFilter == 'active' ? 'all' : 'active';
+                    }),
+                  ),
+                  _FilterChip(
+                    label: l10n.statusPaused,
+                    selected: _statusFilter == 'paused',
+                    onTap: () => setState(() {
+                      _statusFilter =
+                          _statusFilter == 'paused' ? 'all' : 'paused';
+                    }),
+                  ),
+                  for (final c in cats)
+                    _FilterChip(
+                      label: c.name,
+                      selected: _categoryFilter == c.id,
+                      onTap: () => setState(() {
+                        _categoryFilter = _categoryFilter == c.id ? null : c.id;
+                      }),
                     ),
-                  );
-                }
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            Expanded(
+              child: subsAsync.when(
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (e, _) => Center(child: Text(e.toString())),
+                data: (_) {
+                  if (filtered.isEmpty) {
+                    return Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              CupertinoIcons.layers,
+                              size: 48,
+                              color: Colors.grey,
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              l10n.noSubscriptionsYet,
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                            const SizedBox(height: 12),
+                            FilledButton(
+                              onPressed: () => context.push('/subscriptions/new'),
+                              child: Text(l10n.addSubscription),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }
 
-                return ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
-                  itemCount: filtered.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 10),
-                  itemBuilder: (context, index) {
-                    final s = filtered[index];
-                    final snap = AppDatabase.toSubscriptionSnapshot(s);
-                    final origAmt = BillingCalculator.effectiveAmount(
-                      snap,
-                      useMyShare: useMyShare,
-                    );
-                    final baseMonthly = BillingCalculator.monthlyEquivalentInBase(
-                      snap,
-                      converter,
-                      useMyShare: useMyShare,
-                    );
-                    final origSym = CurrencyConverter.symbolFor(s.currency);
-                    final cycleText = _cycleSuffix(l10n, s);
-                    final tierRes = snap.tiers.isNotEmpty
-                        ? TierCalculator.resolve(snap.tiers)
-                        : null;
-                    final activeTier = tierRes?.activeEntry;
-                    final String subtitleDateText;
-                    if (tierRes != null && activeTier != null) {
-                      final activeDate =
-                          AppDatabase.formatDate(activeTier.tier.expiresAt);
-                      if (tierRes.queuedEntries.length == 1) {
-                        final q = tierRes.queuedEntries.first;
-                        subtitleDateText = l10n.tierListSummaryTwo(
-                          activeTier.tier.name,
-                          activeDate,
-                          q.tier.name,
-                          AppDatabase.formatDate(q.tier.expiresAt),
-                        );
-                      } else if (tierRes.queuedEntries.length > 1 &&
-                          tierRes.finalExpiresAt != null) {
-                        subtitleDateText = l10n.tierListSummaryMany(
-                          activeTier.tier.name,
-                          activeDate,
-                          tierRes.entries.length,
-                          AppDatabase.formatDate(tierRes.finalExpiresAt!),
-                        );
+                  return ResponsiveCardGrid(
+                    scrollable: true,
+                    minCardWidth: 360,
+                    maxColumns: 3,
+                    spacing: 12,
+                    runSpacing: 12,
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+                    itemCount: filtered.length,
+                    itemBuilder: (context, index) {
+                      final s = filtered[index];
+                      final snap = AppDatabase.toSubscriptionSnapshot(s);
+                      final origAmt = BillingCalculator.effectiveAmount(
+                        snap,
+                        useMyShare: useMyShare,
+                      );
+                      final baseMonthly =
+                          BillingCalculator.monthlyEquivalentInBase(
+                        snap,
+                        converter,
+                        useMyShare: useMyShare,
+                      );
+                      final origSym = CurrencyConverter.symbolFor(s.currency);
+                      final cycleText = _cycleSuffix(l10n, s);
+                      final tierRes = snap.tiers.isNotEmpty
+                          ? TierCalculator.resolve(snap.tiers)
+                          : null;
+                      final activeTier = tierRes?.activeEntry;
+                      final String subtitleDateText;
+                      if (tierRes != null && activeTier != null) {
+                        final activeDate =
+                            AppDatabase.formatDate(activeTier.tier.expiresAt);
+                        if (tierRes.queuedEntries.length == 1) {
+                          final q = tierRes.queuedEntries.first;
+                          subtitleDateText = l10n.tierListSummaryTwo(
+                            activeTier.tier.name,
+                            activeDate,
+                            q.tier.name,
+                            AppDatabase.formatDate(q.tier.expiresAt),
+                          );
+                        } else if (tierRes.queuedEntries.length > 1 &&
+                            tierRes.finalExpiresAt != null) {
+                          subtitleDateText = l10n.tierListSummaryMany(
+                            activeTier.tier.name,
+                            activeDate,
+                            tierRes.entries.length,
+                            AppDatabase.formatDate(tierRes.finalExpiresAt!),
+                          );
+                        } else {
+                          subtitleDateText =
+                              '${activeTier.tier.name} · $activeDate';
+                        }
                       } else {
                         subtitleDateText =
-                            '${activeTier.tier.name} · $activeDate';
+                            s.nextBillingDate ?? s.endDate ?? s.startDate;
                       }
-                    } else {
-                      subtitleDateText =
-                          s.nextBillingDate ?? s.endDate ?? s.startDate;
-                    }
 
-                    return Card(
-                      child: ListTile(
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 8,
-                        ),
-                        leading: BrandSquircle(
-                          iconName: s.iconName,
-                          brandColorHex: s.brandColor,
-                          iconUrl: s.iconUrl,
-                          serviceUrl: s.url,
-                        ),
-                        title: Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                s.name,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
+                      final badges = <Widget>[
+                        if (activeTier != null)
+                          _TagBadge(
+                            text: activeTier.tier.name,
+                            color: AppTheme.appleOrange,
+                          ),
+                        if (s.subscriptionType == 'trial')
+                          _TagBadge(
+                            text: l10n.trialSub,
+                            color: AppTheme.appleOrange,
+                          )
+                        else if (s.subscriptionType == 'one_time')
+                          _TagBadge(
+                            text: l10n.oneTimeBuyout,
+                            color: AppTheme.appleBlue,
+                          ),
+                        if (s.voucherAmount != null && s.voucherAmount! > 0)
+                          _TagBadge(
+                            text: l10n.voucherDeductedBadge(
+                              '$origSym${s.voucherAmount!.toStringAsFixed(0)}',
                             ),
-                            if (activeTier != null) ...[
-                              const SizedBox(width: 6),
-                              _TagBadge(
-                                text: activeTier.tier.name,
-                                color: AppTheme.appleOrange,
-                              ),
-                            ],
-                            if (s.subscriptionType == 'trial') ...[
-                              const SizedBox(width: 6),
-                              _TagBadge(
-                                text: l10n.trialSub,
-                                color: AppTheme.appleOrange,
-                              ),
-                            ] else if (s.subscriptionType == 'one_time') ...[
-                              const SizedBox(width: 6),
-                              _TagBadge(
-                                text: l10n.oneTimeBuyout,
-                                color: AppTheme.appleBlue,
-                              ),
-                            ],
-                            if (s.voucherAmount != null &&
-                                s.voucherAmount! > 0) ...[
-                              const SizedBox(width: 6),
-                              _TagBadge(
-                                text: l10n.voucherDeductedBadge(
-                                  '$origSym${s.voucherAmount!.toStringAsFixed(0)}',
-                                ),
-                                color: AppTheme.appleGreen,
-                              ),
-                            ],
-                            if (s.renewalPrice != null) ...[
-                              const SizedBox(width: 6),
-                              _TagBadge(
-                                text: l10n.nextRenewalPriceBadge(
-                                  '$origSym${s.renewalPrice!.toStringAsFixed(0)}',
-                                ),
-                                color: AppTheme.appleOrange,
-                              ),
-                            ],
-                            if (s.status != 'active') ...[
-                              const SizedBox(width: 6),
-                              _TagBadge(
-                                text: _statusLabel(l10n, s.status),
-                                color: Colors.grey,
-                              ),
-                            ],
-                          ],
-                        ),
-                        subtitle: Text(
-                          '$subtitleDateText'
-                          '${s.isShared ? ' · ${l10n.carpoolSeatsInfo(s.mySeats, s.totalSeats)}' : ''}',
-                        ),
-                        trailing: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Text(
-                              masked
-                                  ? '••••'
-                                  : '$origSym${origAmt.toStringAsFixed(2)}$cycleText',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 15,
-                              ),
+                            color: AppTheme.appleGreen,
+                          ),
+                        if (s.renewalPrice != null)
+                          _TagBadge(
+                            text: l10n.nextRenewalPriceBadge(
+                              '$origSym${s.renewalPrice!.toStringAsFixed(0)}',
                             ),
-                            if (s.subscriptionType != 'one_time' && !masked)
-                              Text(
-                                '≈ $baseSymbol${baseMonthly.toStringAsFixed(2)}${l10n.perMonth}',
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onSurfaceVariant,
+                            color: AppTheme.appleOrange,
+                          ),
+                        if (s.status != 'active')
+                          _TagBadge(
+                            text: _statusLabel(l10n, s.status),
+                            color: Colors.grey,
+                          ),
+                      ];
+
+                      return Card(
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () => context.push('/subscriptions/${s.id}'),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 12,
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                BrandSquircle(
+                                  iconName: s.iconName,
+                                  brandColorHex: s.brandColor,
+                                  iconUrl: s.iconUrl,
+                                  serviceUrl: s.url,
                                 ),
-                              ),
-                          ],
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        s.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: 15,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        '$subtitleDateText'
+                                        '${s.isShared ? ' · ${l10n.carpoolSeatsInfo(s.mySeats, s.totalSeats)}' : ''}',
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .onSurfaceVariant,
+                                        ),
+                                      ),
+                                      if (badges.isNotEmpty) ...[
+                                        const SizedBox(height: 6),
+                                        Wrap(
+                                          spacing: 5,
+                                          runSpacing: 4,
+                                          children: badges,
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    Text(
+                                      masked
+                                          ? '••••'
+                                          : '$origSym${origAmt.toStringAsFixed(2)}$cycleText',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 15,
+                                      ),
+                                    ),
+                                    if (s.subscriptionType != 'one_time' &&
+                                        !masked)
+                                      Text(
+                                        '≈ $baseSymbol${baseMonthly.toStringAsFixed(2)}${l10n.perMonth}',
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .onSurfaceVariant,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
-                        onTap: () => context.push('/subscriptions/${s.id}'),
-                      ),
-                    );
-                  },
-                );
-              },
+                      );
+                    },
+                  );
+                },
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

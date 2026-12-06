@@ -11,6 +11,7 @@ import '../../core/ai/ai_config.dart';
 import '../../core/domain/currency_converter.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/brand_icon_helper.dart';
+import '../../core/widgets/responsive_layout.dart';
 import '../../l10n/app_localizations.dart';
 
 class AiImportScreen extends ConsumerStatefulWidget {
@@ -111,9 +112,11 @@ class _AiImportScreenState extends ConsumerState<AiImportScreen> {
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
-        children: [
+      body: ResponsivePageBody(
+        maxWidth: 880,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
+          children: [
           // AI Status Pill
           Card(
             child: ListTile(
@@ -259,6 +262,7 @@ class _AiImportScreenState extends ConsumerState<AiImportScreen> {
             ),
           ],
         ],
+        ),
       ),
     );
   }

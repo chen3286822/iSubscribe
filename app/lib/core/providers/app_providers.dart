@@ -42,6 +42,16 @@ final exchangeRatesStreamProvider = StreamProvider<List<ExchangeRate>>((ref) {
   return ref.watch(appDatabaseProvider).watchExchangeRates();
 });
 
+final pendingDirtyCountProvider = FutureProvider<int>((ref) async {
+  ref.watch(subscriptionsStreamProvider);
+  ref.watch(billingRecordsStreamProvider(null));
+  ref.watch(categoriesStreamProvider);
+  ref.watch(paymentMethodsStreamProvider);
+  ref.watch(userSettingsStreamProvider);
+  ref.watch(syncControllerProvider);
+  return ref.watch(appDatabaseProvider).getPendingDirtyCount();
+});
+
 final currencyConverterProvider = Provider<CurrencyConverter>((ref) {
   final settings = ref.watch(userSettingsStreamProvider).asData?.value;
   final rateRows = ref.watch(exchangeRatesStreamProvider).asData?.value ?? [];

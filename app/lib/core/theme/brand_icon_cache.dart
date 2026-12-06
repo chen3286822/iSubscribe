@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -12,9 +12,13 @@ class BrandIconCache {
   BrandIconCache._();
   static final BrandIconCache instance = BrandIconCache._();
 
-  final Map<String, Uint8List?> _memory = {};
+  final Map<String, Uint8List> _memory = {};
+  final Map<String, DateTime> _failedAt = {};
   final Map<String, Future<Uint8List?>> _inflight = {};
+  final Map<String, Set<VoidCallback>> _listeners = {};
   String? _cacheDirPath;
+
+  static const Duration _failureCooldown = Duration(seconds: 60);
 
   static bool get _isTestEnv =>
       Platform.environment.containsKey('FLUTTER_TEST');
@@ -33,11 +37,92 @@ class BrandIconCache {
     return uri.host.toLowerCase();
   }
 
+  /// Extracts the target host when [url] is an auto-generated favicon proxy URL
+  /// (`favicon.im/<host>` or `www.google.com/s2/favicons?domain=<host>`).
+  static String? extractManagedFaviconDomain(String? url) {
+    if (url == null) return null;
+    final trimmed = url.trim();
+    if (trimmed.isEmpty) return null;
+    final uri = Uri.tryParse(trimmed);
+    if (uri == null) return null;
+    final host = uri.host.toLowerCase();
+    if (host == 'favicon.im') {
+      final seg = uri.pathSegments.isNotEmpty ? uri.pathSegments.first : '';
+      return extractDomain(seg);
+    }
+    if (host == 'www.google.com' && uri.path == '/s2/favicons') {
+      return extractDomain(uri.queryParameters['domain']);
+    }
+    return null;
+  }
+
+  /// Resolves the canonical cache key shared by presets and subscription items.
+  static String? canonicalCacheKey({
+    String? iconUrl,
+    String? serviceUrl,
+  }) {
+    final domain = extractDomain(serviceUrl);
+    final explicit =
+        (iconUrl != null && iconUrl.trim().isNotEmpty) ? iconUrl.trim() : null;
+    if (explicit == null) return domain;
+    final managedDomain = extractManagedFaviconDomain(explicit);
+    if (managedDomain != null) {
+      return domain ?? managedDomain;
+    }
+    return explicit;
+  }
+
   /// Suggests a best-effort favicon URL for storing in `iconUrl` when creating/updating a subscription.
   static String? defaultIconUrlForServiceUrl(String? serviceUrl) {
     final domain = extractDomain(serviceUrl);
     if (domain == null) return null;
     return 'https://favicon.im/$domain?larger=true';
+  }
+
+  /// Synchronously returns already-cached bytes for [iconUrl] / [serviceUrl] if present in memory.
+  Uint8List? peekCached({
+    String? iconUrl,
+    String? serviceUrl,
+  }) {
+    final key = canonicalCacheKey(iconUrl: iconUrl, serviceUrl: serviceUrl);
+    if (key == null) return null;
+    return _memory[key];
+  }
+
+  void addKeyListener(String key, VoidCallback listener) {
+    _listeners.putIfAbsent(key, () => <VoidCallback>{}).add(listener);
+  }
+
+  void removeKeyListener(String key, VoidCallback listener) {
+    final set = _listeners[key];
+    if (set == null) return;
+    set.remove(listener);
+    if (set.isEmpty) {
+      _listeners.remove(key);
+    }
+  }
+
+  void _notifyKeyListeners(String key) {
+    final set = _listeners[key];
+    if (set == null || set.isEmpty) return;
+    for (final cb in List<VoidCallback>.from(set)) {
+      cb();
+    }
+  }
+
+  @visibleForTesting
+  void resetForTest() {
+    _memory.clear();
+    _failedAt.clear();
+    _inflight.clear();
+    _listeners.clear();
+  }
+
+  @visibleForTesting
+  void putMemoryForTest(String key, Uint8List bytes) {
+    _memory[key] = bytes;
+    _failedAt.remove(key);
+    _notifyKeyListeners(key);
   }
 
   Future<Uint8List?> resolveIcon({
@@ -50,20 +135,32 @@ class BrandIconCache {
     final domain = extractDomain(serviceUrl);
     final explicit =
         (iconUrl != null && iconUrl.trim().isNotEmpty) ? iconUrl.trim() : null;
-    final cacheKey = explicit ?? domain;
+    final cacheKey = canonicalCacheKey(iconUrl: explicit, serviceUrl: serviceUrl);
     if (cacheKey == null) return Future.value(null);
 
-    if (!forceRefresh && _memory.containsKey(cacheKey)) {
-      return Future.value(_memory[cacheKey]);
+    if (!forceRefresh) {
+      final cached = _memory[cacheKey];
+      if (cached != null) {
+        return Future.value(cached);
+      }
+      final failedAt = _failedAt[cacheKey];
+      if (failedAt != null &&
+          DateTime.now().difference(failedAt) < _failureCooldown) {
+        return Future.value(null);
+      }
+      if (_inflight.containsKey(cacheKey)) {
+        return _inflight[cacheKey]!;
+      }
     }
-    if (!forceRefresh && _inflight.containsKey(cacheKey)) {
-      return _inflight[cacheKey]!;
-    }
+
+    final managedDomain = extractManagedFaviconDomain(explicit);
+    final effectiveDomain = domain ?? managedDomain;
+    final explicitCandidate = managedDomain != null ? null : explicit;
 
     final future = _fetchOrLoad(
       cacheKey: cacheKey,
-      explicitUrl: explicit,
-      domain: domain,
+      explicitUrl: explicitCandidate,
+      domain: effectiveDomain,
       forceRefresh: forceRefresh,
     );
     _inflight[cacheKey] = future;
@@ -83,6 +180,8 @@ class BrandIconCache {
         final bytes = await cacheFile.readAsBytes();
         if (_isValidImageBytes(bytes)) {
           _memory[cacheKey] = bytes;
+          _failedAt.remove(cacheKey);
+          _notifyKeyListeners(cacheKey);
           return bytes;
         }
       } catch (_) {}
@@ -104,16 +203,18 @@ class BrandIconCache {
       final bytes = await _tryDownload(url);
       if (bytes != null) {
         _memory[cacheKey] = bytes;
+        _failedAt.remove(cacheKey);
         if (cacheFile != null) {
           try {
             await cacheFile.writeAsBytes(bytes, flush: true);
           } catch (_) {}
         }
+        _notifyKeyListeners(cacheKey);
         return bytes;
       }
     }
 
-    _memory[cacheKey] = null;
+    _failedAt[cacheKey] = DateTime.now();
     return null;
   }
 

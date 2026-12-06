@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/responsive_layout.dart';
 import '../../l10n/app_localizations.dart';
 import '../../sync/nas_phase23_api.dart';
 import '../../sync/sync_controller.dart';
@@ -493,9 +494,11 @@ class _NotifierSettingsScreenState
                 ),
               ),
             )
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
-              children: [
+          : ResponsivePageBody(
+              maxWidth: 880,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
+                children: [
                 if (_channels.isNotEmpty) ...[
                   Card(
                     child: ListTile(
@@ -637,6 +640,7 @@ class _NotifierSettingsScreenState
                     ),
                   ),
               ],
+              ),
             ),
     );
   }

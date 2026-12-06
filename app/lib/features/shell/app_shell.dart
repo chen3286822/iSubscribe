@@ -313,41 +313,88 @@ class _SyncStatusPill extends ConsumerWidget {
       label = l10n.syncConnectedBadge;
     }
 
-    return InkWell(
-      borderRadius: BorderRadius.circular(14),
-      onTap: syncState.isSyncConnected
-          ? () => ref.read(syncControllerProvider.notifier).syncNow()
-          : () => context.go('/settings'),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-        decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: dotColor.withValues(alpha: 0.35),
+    final shortTime = syncState.lastSyncAtMs != null
+        ? (() {
+            final dt = DateTime.fromMillisecondsSinceEpoch(syncState.lastSyncAtMs!);
+            return '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+          })()
+        : null;
+    final subLine = syncState.isNasConnected
+        ? 'v${syncState.lastSyncVersion}${shortTime != null ? ' · $shortTime' : ''}'
+        : (syncState.isWebdavConnected && shortTime != null ? shortTime : null);
+
+    return Tooltip(
+      message: syncState.lastMessage ??
+          (subLine != null ? '$label ($subLine)' : label),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: syncState.isSyncConnected
+            ? () async {
+                final res = await ref
+                    .read(syncControllerProvider.notifier)
+                    .syncNow();
+                if (!context.mounted) return;
+                final msg = res.success
+                    ? (syncState.isNasConnected
+                        ? '${l10n.syncConnectedBadge} · v${res.serverVersion ?? syncState.lastSyncVersion} (↑${res.pushedCount} ↓${res.pulledCount})'
+                        : '${l10n.webdavSyncedBadge} (↑${res.pushedCount} ↓${res.pulledCount})')
+                    : (res.message ?? l10n.syncErrorBadge);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(msg)),
+                );
+              }
+            : () => context.go('/settings'),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          decoration: BoxDecoration(
+            color: Theme.of(context).cardColor,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: dotColor.withValues(alpha: 0.35),
+            ),
           ),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 8,
-              height: 8,
-              decoration: BoxDecoration(
-                color: dotColor,
-                shape: BoxShape.circle,
+          child: Row(
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: dotColor,
+                  shape: BoxShape.circle,
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                label,
-                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500),
-                overflow: TextOverflow.ellipsis,
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      label,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w500,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    if (subLine != null)
+                      Text(
+                        subLine,
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onSurfaceVariant,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                  ],
+                ),
               ),
-            ),
-            if (syncState.isSyncConnected)
-              const Icon(CupertinoIcons.refresh, size: 14),
-          ],
+              if (syncState.isSyncConnected)
+                const Icon(CupertinoIcons.refresh, size: 14),
+            ],
+          ),
         ),
       ),
     );

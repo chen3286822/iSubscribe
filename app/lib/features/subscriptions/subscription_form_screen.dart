@@ -53,11 +53,14 @@ class _SubscriptionFormScreenState
   final _urlCtrl = TextEditingController();
   final _notesCtrl = TextEditingController();
   final _presetScrollCtrl = ScrollController();
+  final _nameFocusNode = FocusNode();
 
   String _iconName = 'credit_card';
   String? _iconUrl;
   String _brandColor = '#007AFF';
   String? _providerKey;
+  String? _selectedPresetCategory;
+  bool _suppressNameSuggestions = false;
   String _subscriptionType = 'recurring';
   String _renewalMode = 'auto';
   String _currency = 'CNY';
@@ -235,6 +238,7 @@ class _SubscriptionFormScreenState
   void dispose() {
     _cycleCountCtrl.removeListener(_recomputeNextBillingIfAuto);
     _presetScrollCtrl.dispose();
+    _nameFocusNode.dispose();
     _nameCtrl.dispose();
     _priceCtrl.dispose();
     _renewalPriceCtrl.dispose();
@@ -338,6 +342,7 @@ class _SubscriptionFormScreenState
   void _applyPreset(ServicePreset preset, List<Category> cats) {
     setState(() {
       _providerKey = preset.key;
+      _suppressNameSuggestions = true;
       _nameCtrl.text = preset.name;
       _iconName = preset.icon;
       _brandColor = preset.color;
@@ -353,7 +358,37 @@ class _SubscriptionFormScreenState
         _categoryId = matchedCat.id;
       }
     });
+    _nameFocusNode.unfocus();
     _recomputeNextBillingIfAuto();
+  }
+
+  String _presetCategoryLabel(
+    String key,
+    String langCode,
+    List<Category> cats,
+  ) {
+    final dbCat = cats.where((c) => c.id == 'cat-$key').firstOrNull;
+    if (dbCat != null && dbCat.name.trim().isNotEmpty) {
+      return dbCat.name;
+    }
+    for (final entry in PresetRepository.presetCategories) {
+      if (entry.$1 == key) {
+        return langCode.startsWith('zh') ? entry.$2 : entry.$3;
+      }
+    }
+    return key;
+  }
+
+  String _cycleLabelShort(AppLocalizations l10n, String unit, int count) {
+    final unitStr = switch (unit) {
+      'day' => l10n.unitDay,
+      'week' => l10n.unitWeek,
+      'year' => l10n.unitYear,
+      'once' => l10n.unitOnce,
+      _ => l10n.unitMonth,
+    };
+    if (unit == 'once') return unitStr;
+    return count > 1 ? '$count$unitStr' : unitStr;
   }
 
   @override
@@ -422,124 +457,252 @@ class _SubscriptionFormScreenState
                     const SizedBox(height: 10),
                   ],
                   if (widget.subscriptionId == null) ...[
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                const Icon(
-                                  CupertinoIcons.sparkles,
-                                  size: 16,
-                                  color: AppTheme.appleBlue,
+                    Builder(
+                      builder: (context) {
+                        final availableCatKeys = PresetRepository
+                            .presetCategories
+                            .map((e) => e.$1)
+                            .where(
+                              (k) => _presets.any((p) => p.category == k),
+                            )
+                            .toList();
+                        final visiblePresets = _selectedPresetCategory == null
+                            ? _presets
+                            : _presets
+                                .where(
+                                  (p) => p.category == _selectedPresetCategory,
+                                )
+                                .toList();
+
+                        Widget buildPresetTile(
+                          ServicePreset p, {
+                          double width = 76,
+                        }) {
+                          final selected = _providerKey == p.key;
+                          return InkWell(
+                            borderRadius: BorderRadius.circular(14),
+                            onTap: () => _applyPreset(p, cats),
+                            child: Container(
+                              width: width,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: selected
+                                    ? AppTheme.appleBlue.withValues(alpha: 0.1)
+                                    : Colors.transparent,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: selected
+                                      ? AppTheme.appleBlue
+                                      : Colors.transparent,
+                                  width: 1.4,
                                 ),
-                                const SizedBox(width: 6),
-                                Expanded(
-                                  child: Text(
-                                    l10n.choosePreset,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleSmall
-                                        ?.copyWith(fontWeight: FontWeight.w700),
+                              ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  BrandSquircle(
+                                    iconName: p.icon,
+                                    brandColorHex: p.color,
+                                    serviceUrl: p.url,
+                                    size: 46,
                                   ),
-                                ),
-                                IconButton(
-                                  visualDensity: VisualDensity.compact,
-                                  icon: const Icon(
-                                    CupertinoIcons.chevron_left,
-                                    size: 16,
-                                  ),
-                                  onPressed: () {
-                                    if (_presetScrollCtrl.hasClients) {
-                                      _presetScrollCtrl.animateTo(
-                                        (_presetScrollCtrl.offset - 220)
-                                            .clamp(
-                                          0.0,
-                                          _presetScrollCtrl
-                                              .position.maxScrollExtent,
-                                        ),
-                                        duration:
-                                            const Duration(milliseconds: 220),
-                                        curve: Curves.easeOut,
-                                      );
-                                    }
-                                  },
-                                ),
-                                IconButton(
-                                  visualDensity: VisualDensity.compact,
-                                  icon: const Icon(
-                                    CupertinoIcons.chevron_right,
-                                    size: 16,
-                                  ),
-                                  onPressed: () {
-                                    if (_presetScrollCtrl.hasClients) {
-                                      _presetScrollCtrl.animateTo(
-                                        (_presetScrollCtrl.offset + 220)
-                                            .clamp(
-                                          0.0,
-                                          _presetScrollCtrl
-                                              .position.maxScrollExtent,
-                                        ),
-                                        duration:
-                                            const Duration(milliseconds: 220),
-                                        curve: Curves.easeOut,
-                                      );
-                                    }
-                                  },
-                                ),
-                                TextButton(
-                                  onPressed: () =>
-                                      _openPresetSheet(context, l10n, cats),
-                                  child: Text(
-                                    '${l10n.allPresets} (${_presets.length})',
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            SizedBox(
-                              height: 84,
-                              child: ListView.separated(
-                                controller: _presetScrollCtrl,
-                                scrollDirection: Axis.horizontal,
-                                itemCount: _presets.length,
-                                separatorBuilder: (_, _) =>
-                                    const SizedBox(width: 10),
-                                itemBuilder: (ctx, i) {
-                                  final p = _presets[i];
-                                  return InkWell(
-                                    borderRadius: BorderRadius.circular(14),
-                                    onTap: () => _applyPreset(p, cats),
-                                    child: SizedBox(
-                                      width: 74,
-                                      child: Column(
-                                        children: [
-                                          BrandSquircle(
-                                            iconName: p.icon,
-                                            brandColorHex: p.color,
-                                            serviceUrl: p.url,
-                                            size: 48,
-                                          ),
-                                          const SizedBox(height: 6),
-                                          Text(
-                                            p.name,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style:
-                                                const TextStyle(fontSize: 11),
-                                          ),
-                                        ],
-                                      ),
+                                  const SizedBox(height: 5),
+                                  Text(
+                                    p.name,
+                                    maxLines: _selectedPresetCategory == null
+                                        ? 1
+                                        : 2,
+                                    textAlign: TextAlign.center,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: selected
+                                          ? FontWeight.w700
+                                          : FontWeight.w500,
+                                      color: selected
+                                          ? AppTheme.appleBlue
+                                          : null,
                                     ),
-                                  );
-                                },
+                                  ),
+                                ],
                               ),
                             ),
-                          ],
-                        ),
-                      ),
+                          );
+                        }
+
+                        return Card(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    const Icon(
+                                      CupertinoIcons.sparkles,
+                                      size: 16,
+                                      color: AppTheme.appleBlue,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: Text(
+                                        l10n.choosePreset,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleSmall
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                      ),
+                                    ),
+                                    if (_selectedPresetCategory == null) ...[
+                                      IconButton(
+                                        visualDensity: VisualDensity.compact,
+                                        icon: const Icon(
+                                          CupertinoIcons.chevron_left,
+                                          size: 16,
+                                        ),
+                                        onPressed: () {
+                                          if (_presetScrollCtrl.hasClients) {
+                                            _presetScrollCtrl.animateTo(
+                                              (_presetScrollCtrl.offset - 220)
+                                                  .clamp(
+                                                0.0,
+                                                _presetScrollCtrl
+                                                    .position.maxScrollExtent,
+                                              ),
+                                              duration: const Duration(
+                                                milliseconds: 220,
+                                              ),
+                                              curve: Curves.easeOut,
+                                            );
+                                          }
+                                        },
+                                      ),
+                                      IconButton(
+                                        visualDensity: VisualDensity.compact,
+                                        icon: const Icon(
+                                          CupertinoIcons.chevron_right,
+                                          size: 16,
+                                        ),
+                                        onPressed: () {
+                                          if (_presetScrollCtrl.hasClients) {
+                                            _presetScrollCtrl.animateTo(
+                                              (_presetScrollCtrl.offset + 220)
+                                                  .clamp(
+                                                0.0,
+                                                _presetScrollCtrl
+                                                    .position.maxScrollExtent,
+                                              ),
+                                              duration: const Duration(
+                                                milliseconds: 220,
+                                              ),
+                                              curve: Curves.easeOut,
+                                            );
+                                          }
+                                        },
+                                      ),
+                                    ],
+                                    TextButton(
+                                      onPressed: () =>
+                                          _openPresetSheet(context, l10n, cats),
+                                      child: Text(
+                                        '${l10n.allPresets} (${_presets.length})',
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 6),
+                                Builder(
+                                  builder: (context) {
+                                    final chips = <Widget>[
+                                      ChoiceChip(
+                                        label: Text(
+                                          l10n.allFilter,
+                                          style: const TextStyle(fontSize: 12),
+                                        ),
+                                        visualDensity: VisualDensity.compact,
+                                        showCheckmark: false,
+                                        selected:
+                                            _selectedPresetCategory == null,
+                                        onSelected: (_) => setState(
+                                          () => _selectedPresetCategory = null,
+                                        ),
+                                      ),
+                                      for (final key in availableCatKeys)
+                                        ChoiceChip(
+                                          label: Text(
+                                            _presetCategoryLabel(
+                                              key,
+                                              langCode,
+                                              cats,
+                                            ),
+                                            style:
+                                                const TextStyle(fontSize: 12),
+                                          ),
+                                          visualDensity: VisualDensity.compact,
+                                          showCheckmark: false,
+                                          selected:
+                                              _selectedPresetCategory == key,
+                                          onSelected: (_) => setState(() {
+                                            _selectedPresetCategory =
+                                                _selectedPresetCategory == key
+                                                    ? null
+                                                    : key;
+                                          }),
+                                        ),
+                                    ];
+                                    if (MediaQuery.sizeOf(context).width >=
+                                        560) {
+                                      return Wrap(
+                                        spacing: 6,
+                                        runSpacing: 6,
+                                        children: chips,
+                                      );
+                                    }
+                                    return SizedBox(
+                                      height: 36,
+                                      child: ListView.separated(
+                                        scrollDirection: Axis.horizontal,
+                                        itemCount: chips.length,
+                                        separatorBuilder: (_, _) =>
+                                            const SizedBox(width: 6),
+                                        itemBuilder: (_, i) => chips[i],
+                                      ),
+                                    );
+                                  },
+                                ),
+                                const SizedBox(height: 10),
+                                if (_selectedPresetCategory == null)
+                                  SizedBox(
+                                    height: 86,
+                                    child: ListView.separated(
+                                      controller: _presetScrollCtrl,
+                                      scrollDirection: Axis.horizontal,
+                                      itemCount: visiblePresets.length,
+                                      separatorBuilder: (_, _) =>
+                                          const SizedBox(width: 6),
+                                      itemBuilder: (ctx, i) =>
+                                          buildPresetTile(visiblePresets[i]),
+                                    ),
+                                  )
+                                else
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 8,
+                                    children: [
+                                      for (final p in visiblePresets)
+                                        buildPresetTile(p, width: 82),
+                                    ],
+                                  ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
                     ),
                     const SizedBox(height: 12),
                   ],
@@ -562,8 +725,12 @@ class _SubscriptionFormScreenState
                               Expanded(
                                 child: TextFormField(
                                   controller: _nameCtrl,
+                                  focusNode: _nameFocusNode,
                                   decoration:
                                       InputDecoration(labelText: l10n.nameLabel),
+                                  onChanged: (_) => setState(
+                                    () => _suppressNameSuggestions = false,
+                                  ),
                                   validator: (v) =>
                                       (v == null || v.trim().isEmpty)
                                           ? l10n.nameLabel
@@ -571,6 +738,156 @@ class _SubscriptionFormScreenState
                                 ),
                               ),
                             ],
+                          ),
+                          Builder(
+                            builder: (context) {
+                              final q = _nameCtrl.text.trim();
+                              if (_suppressNameSuggestions || q.isEmpty) {
+                                return const SizedBox.shrink();
+                              }
+                              final exactPresetSelected = _providerKey != null &&
+                                  _presets.any(
+                                    (p) =>
+                                        p.key == _providerKey &&
+                                        p.name.trim().toLowerCase() ==
+                                            q.toLowerCase(),
+                                  );
+                              if (exactPresetSelected) {
+                                return const SizedBox.shrink();
+                              }
+                              final matches = PresetRepository.fuzzySearch(
+                                _presets,
+                                q,
+                                limit: 6,
+                              );
+                              if (matches.isEmpty) {
+                                return const SizedBox.shrink();
+                              }
+
+                              return Container(
+                                margin: const EdgeInsets.only(top: 10),
+                                decoration: BoxDecoration(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .surfaceContainerHighest
+                                      .withValues(alpha: 0.42),
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(
+                                    color: AppTheme.appleBlue
+                                        .withValues(alpha: 0.25),
+                                  ),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Padding(
+                                      padding: const EdgeInsets.fromLTRB(
+                                        12,
+                                        6,
+                                        6,
+                                        2,
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          const Icon(
+                                            CupertinoIcons.sparkles,
+                                            size: 13,
+                                            color: AppTheme.appleBlue,
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Expanded(
+                                            child: Text(
+                                              l10n.matchingPresetsHint,
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w600,
+                                                color: AppTheme.appleBlue,
+                                              ),
+                                            ),
+                                          ),
+                                          IconButton(
+                                            visualDensity:
+                                                VisualDensity.compact,
+                                            padding: EdgeInsets.zero,
+                                            constraints: const BoxConstraints(
+                                              minWidth: 28,
+                                              minHeight: 28,
+                                            ),
+                                            icon: const Icon(
+                                              CupertinoIcons.xmark,
+                                              size: 14,
+                                            ),
+                                            onPressed: () => setState(
+                                              () => _suppressNameSuggestions =
+                                                  true,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    for (var i = 0; i < matches.length; i++) ...[
+                                      if (i > 0)
+                                        const Divider(
+                                          height: 1,
+                                          indent: 12,
+                                          endIndent: 12,
+                                        ),
+                                      InkWell(
+                                        borderRadius: BorderRadius.circular(12),
+                                        onTap: () =>
+                                            _applyPreset(matches[i], cats),
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                            vertical: 8,
+                                          ),
+                                          child: Row(
+                                            children: [
+                                              BrandSquircle(
+                                                iconName: matches[i].icon,
+                                                brandColorHex: matches[i].color,
+                                                serviceUrl: matches[i].url,
+                                                size: 30,
+                                              ),
+                                              const SizedBox(width: 10),
+                                              Expanded(
+                                                child: Text(
+                                                  matches[i].name,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: const TextStyle(
+                                                    fontWeight: FontWeight.w600,
+                                                    fontSize: 13.5,
+                                                  ),
+                                                ),
+                                              ),
+                                              const SizedBox(width: 8),
+                                              Text(
+                                                '${CurrencyConverter.symbolFor(matches[i].currency)}${matches[i].price.toStringAsFixed(matches[i].price.truncateToDouble() == matches[i].price ? 0 : 2)}/${_cycleLabelShort(l10n, matches[i].unit, matches[i].count)}',
+                                                style: TextStyle(
+                                                  fontSize: 12,
+                                                  color: Theme.of(context)
+                                                      .colorScheme
+                                                      .onSurfaceVariant,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 4),
+                                              const Icon(
+                                                CupertinoIcons
+                                                    .arrow_up_left_circle,
+                                                size: 16,
+                                                color: AppTheme.appleBlue,
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              );
+                            },
                           ),
                           const SizedBox(height: 14),
                           SegmentedButton<String>(
@@ -1436,19 +1753,12 @@ class _SubscriptionFormScreenState
       isScrollControlled: true,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheetState) {
-          String compact(String s) =>
-              s.toLowerCase().replaceAll(RegExp(r'[\s_\-:：()（）]+'), '');
-          final qLower = query.trim().toLowerCase();
-          final qCompact = compact(query);
-          final items = _presets.where((p) {
-            if (selectedCat != null && p.category != selectedCat) return false;
-            if (qLower.isEmpty) return true;
-            return p.name.toLowerCase().contains(qLower) ||
-                p.key.toLowerCase().contains(qLower) ||
-                (qCompact.isNotEmpty &&
-                    (compact(p.name).contains(qCompact) ||
-                        compact(p.key).contains(qCompact)));
-          }).toList();
+          final catPool = selectedCat == null
+              ? _presets
+              : _presets.where((p) => p.category == selectedCat).toList();
+          final items = query.trim().isEmpty
+              ? catPool
+              : PresetRepository.fuzzySearch(catPool, query, limit: 0);
           final presetCats = cats
               .where(
                 (c) => _presets.any(

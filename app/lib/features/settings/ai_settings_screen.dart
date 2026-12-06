@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/ai/ai_bill_parser.dart';
 import '../../core/ai/ai_config.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/responsive_layout.dart';
 import '../../l10n/app_localizations.dart';
 
 class AiSettingsScreen extends ConsumerStatefulWidget {
@@ -81,9 +82,11 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
           style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 19),
         ),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
-        children: [
+      body: ResponsivePageBody(
+        maxWidth: 880,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
+          children: [
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -179,6 +182,7 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
             ),
           ),
         ],
+        ),
       ),
     );
   }

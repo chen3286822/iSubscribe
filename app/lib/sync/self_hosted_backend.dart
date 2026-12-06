@@ -45,6 +45,57 @@ class NasHealthInfo {
   final String? error;
 }
 
+class NasRemoteSubscription {
+  const NasRemoteSubscription({
+    required this.id,
+    required this.name,
+    required this.status,
+    required this.price,
+    required this.currency,
+    required this.updatedAtMs,
+  });
+
+  factory NasRemoteSubscription.fromJson(Map<String, dynamic> j) {
+    return NasRemoteSubscription(
+      id: (j['id'] as String?) ?? '',
+      name: (j['name'] as String?) ?? '',
+      status: (j['status'] as String?) ?? 'active',
+      price: (j['price'] as num?)?.toDouble() ?? 0.0,
+      currency: (j['currency'] as String?) ?? 'CNY',
+      updatedAtMs: (j['updated_at_ms'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  final String id;
+  final String name;
+  final String status;
+  final double price;
+  final String currency;
+  final int updatedAtMs;
+}
+
+class NasSyncStatus {
+  const NasSyncStatus({
+    required this.serverVersion,
+    required this.subscriptionsCount,
+    required this.activeSubscriptionsCount,
+    required this.billingRecordsCount,
+    required this.categoriesCount,
+    required this.paymentMethodsCount,
+    required this.lastUpdatedAtMs,
+    required this.recentSubscriptions,
+  });
+
+  final int serverVersion;
+  final int subscriptionsCount;
+  final int activeSubscriptionsCount;
+  final int billingRecordsCount;
+  final int categoriesCount;
+  final int paymentMethodsCount;
+  final int lastUpdatedAtMs;
+  final List<NasRemoteSubscription> recentSubscriptions;
+}
+
 class SelfHostedBackend implements SyncBackend {
   SelfHostedBackend({
     required this.serverUrl,
@@ -196,6 +247,83 @@ class SelfHostedBackend implements SyncBackend {
     final j = jsonDecode(res.body) as Map<String, dynamic>;
     final raw = (j['rates'] as Map<String, dynamic>?) ?? {};
     return raw.map((k, v) => MapEntry(k.toUpperCase(), (v as num).toDouble()));
+  }
+
+  /// Queries remote NAS cloud status for user verification without altering local sync cursor.
+  /// Falls back cleanly to a read-only `pull?since=0` if the NAS container runs an older binary.
+  static Future<NasSyncStatus> fetchSyncStatus({
+    required String serverUrl,
+    required String token,
+  }) async {
+    final base = normalizeBaseUrl(serverUrl);
+    final headers = {'Authorization': 'Bearer $token'};
+    final res = await http
+        .get(Uri.parse('$base/api/v1/sync/status'), headers: headers)
+        .timeout(const Duration(seconds: 10));
+
+    if (res.statusCode == 200) {
+      final j = jsonDecode(res.body) as Map<String, dynamic>;
+      final recent = ((j['recent_subscriptions'] as List?) ?? [])
+          .cast<Map<String, dynamic>>()
+          .map(NasRemoteSubscription.fromJson)
+          .toList();
+      return NasSyncStatus(
+        serverVersion: (j['server_version'] as num?)?.toInt() ?? 0,
+        subscriptionsCount: (j['subscriptions_count'] as num?)?.toInt() ?? 0,
+        activeSubscriptionsCount:
+            (j['active_subscriptions_count'] as num?)?.toInt() ?? 0,
+        billingRecordsCount: (j['billing_records_count'] as num?)?.toInt() ?? 0,
+        categoriesCount: (j['categories_count'] as num?)?.toInt() ?? 0,
+        paymentMethodsCount: (j['payment_methods_count'] as num?)?.toInt() ?? 0,
+        lastUpdatedAtMs: (j['last_updated_at_ms'] as num?)?.toInt() ?? 0,
+        recentSubscriptions: recent,
+      );
+    }
+
+    if (res.statusCode == 404 || res.statusCode == 405) {
+      final pullRes = await http
+          .get(
+            Uri.parse('$base/api/v1/sync/pull?since=0&limit=500'),
+            headers: headers,
+          )
+          .timeout(const Duration(seconds: 15));
+      if (pullRes.statusCode != 200) {
+        throw Exception('Status check failed (${pullRes.statusCode})');
+      }
+      final p = jsonDecode(pullRes.body) as Map<String, dynamic>;
+      final subs = ((p['subscriptions'] as List?) ?? [])
+          .cast<Map<String, dynamic>>()
+          .where((e) => e['deleted_at_ms'] == null)
+          .map(NasRemoteSubscription.fromJson)
+          .toList()
+        ..sort((a, b) => b.updatedAtMs.compareTo(a.updatedAtMs));
+      final recsCount = ((p['billing_records'] as List?) ?? [])
+          .cast<Map<String, dynamic>>()
+          .where((e) => e['deleted_at_ms'] == null)
+          .length;
+      final catsCount = ((p['categories'] as List?) ?? [])
+          .cast<Map<String, dynamic>>()
+          .where((e) => e['deleted_at_ms'] == null)
+          .length;
+      final pmsCount = ((p['payment_methods'] as List?) ?? [])
+          .cast<Map<String, dynamic>>()
+          .where((e) => e['deleted_at_ms'] == null)
+          .length;
+      return NasSyncStatus(
+        serverVersion: (p['server_version'] as num?)?.toInt() ?? 0,
+        subscriptionsCount: subs.length,
+        activeSubscriptionsCount:
+            subs.where((e) => e.status == 'active').length,
+        billingRecordsCount: recsCount,
+        categoriesCount: catsCount,
+        paymentMethodsCount: pmsCount,
+        lastUpdatedAtMs:
+            subs.isNotEmpty ? subs.first.updatedAtMs : 0,
+        recentSubscriptions: subs.take(30).toList(),
+      );
+    }
+
+    throw Exception('Status check failed (${res.statusCode})');
   }
 
   @override

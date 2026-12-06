@@ -140,6 +140,7 @@ CREATE TABLE billing_records (
 | **鉴权** | `POST /api/v1/auth/ics-token/reset` | JWT | 重置用户的私有 `.ics` 订阅 Token（旧链接立即失效） |
 | **同步** | `POST /api/v1/sync/push` | JWT | 批量推送客户端变更（按表分组：subscriptions / billing_records / categories / payment_methods / user_settings） |
 | **同步** | `GET /api/v1/sync/pull?since=&limit=` | JWT | 拉取 `sync_version > since` 的全表增量变更 |
+| **同步** | `GET /api/v1/sync/status` | JWT | 查询服务端当前 `server_version`、各表有效数据条数与最近同步的订阅摘要（用于云端数据校验） |
 | **汇率** | `GET /api/v1/rates` | 公开/JWT | 返回最新多币种汇率表 |
 | **日历** | `GET /ics/{ics_token}.ics` | Token | 输出标准 RFC 5545 日历流（含未来 12 个月扣费事件、试用期到期与 `VALARM` 提醒） |
 | **推送** | `GET / POST /api/v1/notifiers` | JWT | 列出 / 创建用户推送渠道（Bark / Webhook / SMTP） |

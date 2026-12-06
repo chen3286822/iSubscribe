@@ -11,6 +11,7 @@ import '../../core/providers/app_providers.dart';
 import '../../core/security/app_lock_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/brand_icon_helper.dart';
+import '../../core/widgets/responsive_layout.dart';
 import '../../l10n/app_localizations.dart';
 import '../../sync/sync_controller.dart';
 import '../subscriptions/tier_renewal_sheet.dart';
@@ -121,9 +122,11 @@ class DashboardScreen extends ConsumerWidget {
         error: (err, _) => Center(child: Text(err.toString())),
         data: (_) => RefreshIndicator(
           onRefresh: () => ref.read(syncControllerProvider.notifier).syncNow(),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
-            children: [
+          child: ResponsivePageBody(
+            maxWidth: 1400,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+              children: [
               // KPI Bento Grid
               if (isWide)
                 Row(
@@ -213,186 +216,202 @@ class DashboardScreen extends ConsumerWidget {
                   ),
                 )
               else
-                ...upcomingEvents.take(12).map((event) {
-                  final subModel =
-                      subs.firstWhere((e) => e.id == event.subscription.id);
-                  final diffDays = event.date.difference(today).inDays;
-                  final dueLabel = diffDays == 0
-                      ? l10n.dueToday
-                      : diffDays > 0
-                          ? l10n.dueInDays(diffDays)
-                          : l10n.overdueDays(-diffDays);
-                  final origSym =
-                      CurrencyConverter.symbolFor(event.subscription.currency);
+                Builder(
+                  builder: (context) {
+                    final shownEvents = upcomingEvents.take(12).toList();
+                    return ResponsiveCardGrid(
+                      minCardWidth: 360,
+                      maxColumns: 3,
+                      spacing: 12,
+                      runSpacing: 10,
+                      itemCount: shownEvents.length,
+                      itemBuilder: (context, index) {
+                        final event = shownEvents[index];
+                        final subModel = subs
+                            .firstWhere((e) => e.id == event.subscription.id);
+                        final diffDays = event.date.difference(today).inDays;
+                        final dueLabel = diffDays == 0
+                            ? l10n.dueToday
+                            : diffDays > 0
+                                ? l10n.dueInDays(diffDays)
+                                : l10n.overdueDays(-diffDays);
+                        final origSym = CurrencyConverter.symbolFor(
+                          event.subscription.currency,
+                        );
 
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: Card(
-                      child: ListTile(
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 6,
-                        ),
-                        leading: BrandSquircle(
-                          iconName: event.subscription.iconName,
-                          brandColorHex: event.subscription.brandColor,
-                          iconUrl: event.subscription.iconUrl,
-                          serviceUrl: event.subscription.url,
-                        ),
-                        title: Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                event.subscription.name,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
+                        return Card(
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            onTap: () => context.push(
+                              '/subscriptions/${event.subscription.id}',
                             ),
-                            if (event.tierName != null) ...[
-                              const SizedBox(width: 8),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 7,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppTheme.appleOrange
-                                      .withValues(alpha: 0.16),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                  event.tierName!,
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppTheme.appleOrange,
-                                  ),
-                                ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 12,
                               ),
-                            ],
-                            if (event.isTrialEnd) ...[
-                              const SizedBox(width: 8),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 7,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppTheme.appleOrange
-                                      .withValues(alpha: 0.16),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                  l10n.trialEndingBadge,
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppTheme.appleOrange,
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  BrandSquircle(
+                                    iconName: event.subscription.iconName,
+                                    brandColorHex:
+                                        event.subscription.brandColor,
+                                    iconUrl: event.subscription.iconUrl,
+                                    serviceUrl: event.subscription.url,
                                   ),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                        subtitle: Text(
-                          event.tierName != null
-                              ? '$dueLabel · ${event.nextTierName != null ? l10n.tierDowngradeSubtitle(event.tierName!, event.nextTierName!) : l10n.tierFinalExpirySubtitle(event.tierName!)}'
-                              : '$dueLabel · ${event.subscription.renewalMode == 'auto' ? l10n.autoRenew : l10n.manualRenew}'
-                                  '${event.subscription.isShared ? ' · AA' : ''}'
-                                  '${(event.subscription.voucherAmount ?? 0) > 0 ? ' · ${l10n.voucherDeductedBadge('$origSym${event.subscription.voucherAmount!.toStringAsFixed(0)}')}' : ''}'
-                                  '${event.subscription.renewalPrice != null ? ' · ${l10n.nextRenewalPriceBadge('$origSym${event.subscription.renewalPrice!.toStringAsFixed(0)}')}' : ''}',
-                        ),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Text(
-                                  security.privacyMasked
-                                      ? '••••'
-                                      : (!event.countsTowardsBillingTotal &&
-                                              event.tierName != null)
-                                          ? '—'
-                                          : '$origSym${event.amountInOriginal.toStringAsFixed(2)}',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 15,
-                                  ),
-                                ),
-                                if (event.countsTowardsBillingTotal &&
-                                    event.subscription.currency !=
-                                        converter.baseCurrency &&
-                                    !security.privacyMasked)
-                                  Text(
-                                    '≈ $baseSymbol${event.amountInBase.toStringAsFixed(2)}',
-                                    style: TextStyle(
-                                      fontSize: 11.5,
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .onSurfaceVariant,
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          event.subscription.name,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w600,
+                                            fontSize: 15,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          event.tierName != null
+                                              ? '$dueLabel · ${event.nextTierName != null ? l10n.tierDowngradeSubtitle(event.tierName!, event.nextTierName!) : l10n.tierFinalExpirySubtitle(event.tierName!)}'
+                                              : '$dueLabel · ${event.subscription.renewalMode == 'auto' ? l10n.autoRenew : l10n.manualRenew}'
+                                                  '${event.subscription.isShared ? ' · AA' : ''}'
+                                                  '${(event.subscription.voucherAmount ?? 0) > 0 ? ' · ${l10n.voucherDeductedBadge('$origSym${event.subscription.voucherAmount!.toStringAsFixed(0)}')}' : ''}'
+                                                  '${event.subscription.renewalPrice != null ? ' · ${l10n.nextRenewalPriceBadge('$origSym${event.subscription.renewalPrice!.toStringAsFixed(0)}')}' : ''}',
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 12.5,
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                          ),
+                                        ),
+                                        if (event.tierName != null ||
+                                            event.isTrialEnd) ...[
+                                          const SizedBox(height: 6),
+                                          Wrap(
+                                            spacing: 5,
+                                            runSpacing: 4,
+                                            children: [
+                                              if (event.tierName != null)
+                                                _DashTagBadge(
+                                                  text: event.tierName!,
+                                                ),
+                                              if (event.isTrialEnd)
+                                                _DashTagBadge(
+                                                  text: l10n.trialEndingBadge,
+                                                ),
+                                            ],
+                                          ),
+                                        ],
+                                      ],
                                     ),
                                   ),
-                              ],
-                            ),
-                            const SizedBox(width: 6),
-                            IconButton(
-                              tooltip: l10n.recordPaymentNow,
-                              icon: const Icon(
-                                CupertinoIcons.checkmark_circle,
-                                color: AppTheme.appleBlue,
-                              ),
-                              onPressed: () async {
-                                if (subModel.tiersJson != null &&
-                                    subModel.tiersJson!.isNotEmpty) {
-                                  final renewed = await showTierRenewalSheet(
-                                    context,
-                                    ref,
-                                    subModel,
-                                  );
-                                  if (renewed && context.mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(l10n.tierRenewSuccessSnack),
+                                  const SizedBox(width: 8),
+                                  Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    children: [
+                                      Text(
+                                        security.privacyMasked
+                                            ? '••••'
+                                            : (!event
+                                                        .countsTowardsBillingTotal &&
+                                                    event.tierName != null)
+                                                ? '—'
+                                                : '$origSym${event.amountInOriginal.toStringAsFixed(2)}',
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 15,
+                                        ),
                                       ),
-                                    );
-                                  }
-                                  return;
-                                }
-                                final db = ref.read(appDatabaseProvider);
-                                await db.recordPayment(
-                                  subModel,
-                                  billedDate: event.date,
-                                );
-                                final updated =
-                                    await db.getAllNonDeletedSubscriptions();
-                                await NotificationService.instance
-                                    .rescheduleAll(updated);
-                                ref
-                                    .read(syncControllerProvider.notifier)
-                                    .scheduleSyncAfterMutation();
-                                if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(l10n.paymentRecordedSnack),
+                                      if (event.countsTowardsBillingTotal &&
+                                          event.subscription.currency !=
+                                              converter.baseCurrency &&
+                                          !security.privacyMasked)
+                                        Text(
+                                          '≈ $baseSymbol${event.amountInBase.toStringAsFixed(2)}',
+                                          style: TextStyle(
+                                            fontSize: 11.5,
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                  const SizedBox(width: 4),
+                                  IconButton(
+                                    tooltip: l10n.recordPaymentNow,
+                                    visualDensity: VisualDensity.compact,
+                                    icon: const Icon(
+                                      CupertinoIcons.checkmark_circle,
+                                      color: AppTheme.appleBlue,
                                     ),
-                                  );
-                                }
-                              },
+                                    onPressed: () async {
+                                      if (subModel.tiersJson != null &&
+                                          subModel.tiersJson!.isNotEmpty) {
+                                        final renewed =
+                                            await showTierRenewalSheet(
+                                          context,
+                                          ref,
+                                          subModel,
+                                        );
+                                        if (renewed && context.mounted) {
+                                          ScaffoldMessenger.of(context)
+                                              .showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                l10n.tierRenewSuccessSnack,
+                                              ),
+                                            ),
+                                          );
+                                        }
+                                        return;
+                                      }
+                                      final db = ref.read(appDatabaseProvider);
+                                      await db.recordPayment(
+                                        subModel,
+                                        billedDate: event.date,
+                                      );
+                                      final updated = await db
+                                          .getAllNonDeletedSubscriptions();
+                                      await NotificationService.instance
+                                          .rescheduleAll(updated);
+                                      ref
+                                          .read(syncControllerProvider.notifier)
+                                          .scheduleSyncAfterMutation();
+                                      if (context.mounted) {
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                          SnackBar(
+                                            content: Text(
+                                              l10n.paymentRecordedSnack,
+                                            ),
+                                          ),
+                                        );
+                                      }
+                                    },
+                                  ),
+                                ],
+                              ),
                             ),
-                          ],
-                        ),
-                        onTap: () => context.push(
-                          '/subscriptions/${event.subscription.id}',
-                        ),
-                      ),
-                    ),
-                  );
-                }),
+                          ),
+                        );
+                      },
+                    );
+                  },
+                ),
             ],
+            ),
           ),
         ),
       ),
@@ -702,6 +721,31 @@ class _EmptyDashboardCard extends StatelessWidget {
               label: Text(l10n.addSubscription),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DashTagBadge extends StatelessWidget {
+  const _DashTagBadge({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: AppTheme.appleOrange.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(7),
+      ),
+      child: Text(
+        text,
+        style: const TextStyle(
+          fontSize: 10.5,
+          fontWeight: FontWeight.w600,
+          color: AppTheme.appleOrange,
         ),
       ),
     );

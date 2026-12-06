@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/domain/currency_converter.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/responsive_layout.dart';
 import '../../l10n/app_localizations.dart';
 import '../../sync/nas_phase23_api.dart';
 import '../../sync/sync_controller.dart';
@@ -176,124 +177,126 @@ class _DraftInboxScreenState extends ConsumerState<DraftInboxScreen> {
             )
           : RefreshIndicator(
               onRefresh: _load,
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
-                children: [
-                  if (_statusMsg != null) ...[
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Text(
-                          _statusMsg!,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: AppTheme.appleBlue,
+              child: ResponsivePageBody(
+                maxWidth: 1200,
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
+                  children: [
+                    if (_statusMsg != null) ...[
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Text(
+                            _statusMsg!,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: AppTheme.appleBlue,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                  ],
-                  if (_loading)
-                    const Padding(
-                      padding: EdgeInsets.all(32),
-                      child: Center(child: CircularProgressIndicator()),
-                    )
-                  else if (_drafts.isEmpty)
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(28),
-                        child: Column(
-                          children: [
-                            const Icon(
-                              CupertinoIcons.tray,
-                              size: 44,
-                              color: Colors.grey,
-                            ),
-                            const SizedBox(height: 12),
-                            Text(
-                              l10n.draftInboxEmpty,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleMedium
-                                  ?.copyWith(fontWeight: FontWeight.w700),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              l10n.draftInboxEmptyDesc,
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant,
+                      const SizedBox(height: 8),
+                    ],
+                    if (_loading)
+                      const Padding(
+                        padding: EdgeInsets.all(32),
+                        child: Center(child: CircularProgressIndicator()),
+                      )
+                    else if (_drafts.isEmpty)
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(28),
+                          child: Column(
+                            children: [
+                              const Icon(
+                                CupertinoIcons.tray,
+                                size: 44,
+                                color: Colors.grey,
                               ),
-                            ),
-                            const SizedBox(height: 14),
-                            OutlinedButton(
-                              onPressed: () => context.push('/settings/imap'),
-                              child: Text(l10n.imapScannerTitle),
-                            ),
-                          ],
+                              const SizedBox(height: 12),
+                              Text(
+                                l10n.draftInboxEmpty,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.w700),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                l10n.draftInboxEmptyDesc,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                              OutlinedButton(
+                                onPressed: () =>
+                                    context.push('/settings/imap'),
+                                child: Text(l10n.imapScannerTitle),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                    )
-                  else
-                    ..._drafts.map((d) {
-                      final sym =
-                          CurrencyConverter.symbolFor(d.suggestedCurrency);
-                      final pct = (d.confidence * 100).round();
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: Card(
-                          child: Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        d.suggestedName,
-                                        style: const TextStyle(
-                                          fontSize: 16.5,
-                                          fontWeight: FontWeight.w700,
+                      )
+                    else
+                      ResponsiveCardGrid(
+                        minCardWidth: 420,
+                        maxColumns: 2,
+                        spacing: 12,
+                        runSpacing: 12,
+                        itemCount: _drafts.length,
+                        itemBuilder: (context, index) {
+                          final d = _drafts[index];
+                          final sym =
+                              CurrencyConverter.symbolFor(d.suggestedCurrency);
+                          final pct = (d.confidence * 100).round();
+                          return Card(
+                            child: Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          d.suggestedName,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 16.5,
+                                            fontWeight: FontWeight.w700,
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                    Text(
-                                      '$sym${d.suggestedPrice.toStringAsFixed(2)} ${d.suggestedCurrency}',
-                                      style: const TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w700,
-                                        color: AppTheme.appleBlue,
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        '$sym${d.suggestedPrice.toStringAsFixed(2)} ${d.suggestedCurrency}',
+                                        style: const TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppTheme.appleBlue,
+                                        ),
                                       ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  '${l10n.draftSubject}: ${d.subject}',
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w500,
+                                    ],
                                   ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  '${l10n.draftSourceSender}: ${d.sender} · ${d.receivedDate}',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onSurfaceVariant,
-                                  ),
-                                ),
-                                if (d.snippet.isNotEmpty) ...[
                                   const SizedBox(height: 6),
                                   Text(
-                                    d.snippet,
+                                    '${l10n.draftSubject}: ${d.subject}',
                                     maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    '${l10n.draftSourceSender}: ${d.sender} · ${d.receivedDate}',
+                                    maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
                                       fontSize: 12,
@@ -302,54 +305,70 @@ class _DraftInboxScreenState extends ConsumerState<DraftInboxScreen> {
                                           .onSurfaceVariant,
                                     ),
                                   ),
-                                ],
-                                const SizedBox(height: 12),
-                                Row(
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 3,
+                                  if (d.snippet.isNotEmpty) ...[
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      d.snippet,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onSurfaceVariant,
                                       ),
-                                      decoration: BoxDecoration(
-                                        color: AppTheme.appleBlue
-                                            .withValues(alpha: 0.12),
-                                        borderRadius: BorderRadius.circular(10),
-                                      ),
-                                      child: Text(
-                                        l10n.aiConfidenceLabel(pct),
-                                        style: const TextStyle(
-                                          fontSize: 11.5,
-                                          fontWeight: FontWeight.w600,
-                                          color: AppTheme.appleBlue,
-                                        ),
-                                      ),
-                                    ),
-                                    const Spacer(),
-                                    TextButton(
-                                      onPressed: () => _dismiss(d.id),
-                                      child: Text(l10n.draftDismiss),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    FilledButton(
-                                      onPressed: () async {
-                                        await context.push(
-                                          '/subscriptions/new',
-                                          extra: d.toPrefill(),
-                                        );
-                                        if (mounted) await _load();
-                                      },
-                                      child: Text(l10n.draftReviewImport),
                                     ),
                                   ],
-                                ),
-                              ],
+                                  const Spacer(),
+                                  const SizedBox(height: 12),
+                                  Row(
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 3,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: AppTheme.appleBlue
+                                              .withValues(alpha: 0.12),
+                                          borderRadius:
+                                              BorderRadius.circular(10),
+                                        ),
+                                        child: Text(
+                                          l10n.aiConfidenceLabel(pct),
+                                          style: const TextStyle(
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: AppTheme.appleBlue,
+                                          ),
+                                        ),
+                                      ),
+                                      const Spacer(),
+                                      TextButton(
+                                        onPressed: () => _dismiss(d.id),
+                                        child: Text(l10n.draftDismiss),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      FilledButton(
+                                        onPressed: () async {
+                                          await context.push(
+                                            '/subscriptions/new',
+                                            extra: d.toPrefill(),
+                                          );
+                                          if (mounted) await _load();
+                                        },
+                                        child: Text(l10n.draftReviewImport),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                        ),
-                      );
-                    }),
-                ],
+                          );
+                        },
+                      ),
+                  ],
+                ),
               ),
             ),
     );

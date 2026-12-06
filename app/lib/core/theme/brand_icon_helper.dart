@@ -87,11 +87,13 @@ class BrandSquircle extends StatefulWidget {
 
 class _BrandSquircleState extends State<BrandSquircle> {
   Uint8List? _fetchedBytes;
+  String? _activeKey;
+  int _loadSeq = 0;
 
   @override
   void initState() {
     super.initState();
-    _loadIcon();
+    _syncKeyAndLoad();
   }
 
   @override
@@ -99,21 +101,59 @@ class _BrandSquircleState extends State<BrandSquircle> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.iconUrl != widget.iconUrl ||
         oldWidget.serviceUrl != widget.serviceUrl) {
-      _fetchedBytes = null;
-      _loadIcon();
+      _syncKeyAndLoad();
     }
   }
 
-  void _loadIcon() {
-    final hasSource =
-        (widget.iconUrl != null && widget.iconUrl!.trim().isNotEmpty) ||
-            BrandIconCache.extractDomain(widget.serviceUrl) != null;
-    if (!hasSource) return;
+  @override
+  void dispose() {
+    if (_activeKey != null) {
+      BrandIconCache.instance.removeKeyListener(_activeKey!, _onCacheUpdated);
+    }
+    super.dispose();
+  }
 
+  void _onCacheUpdated() {
+    if (!mounted) return;
+    final bytes = BrandIconCache.instance.peekCached(
+      iconUrl: widget.iconUrl,
+      serviceUrl: widget.serviceUrl,
+    );
+    if (bytes != null && !identical(bytes, _fetchedBytes)) {
+      setState(() => _fetchedBytes = bytes);
+    }
+  }
+
+  void _syncKeyAndLoad() {
+    final nextKey = BrandIconCache.canonicalCacheKey(
+      iconUrl: widget.iconUrl,
+      serviceUrl: widget.serviceUrl,
+    );
+    if (_activeKey != nextKey) {
+      if (_activeKey != null) {
+        BrandIconCache.instance.removeKeyListener(_activeKey!, _onCacheUpdated);
+      }
+      _activeKey = nextKey;
+      if (_activeKey != null) {
+        BrandIconCache.instance.addKeyListener(_activeKey!, _onCacheUpdated);
+      }
+    }
+
+    _fetchedBytes = BrandIconCache.instance.peekCached(
+      iconUrl: widget.iconUrl,
+      serviceUrl: widget.serviceUrl,
+    );
+    _loadSeq++;
+    if (_fetchedBytes == null && nextKey != null) {
+      _loadIcon(_loadSeq);
+    }
+  }
+
+  void _loadIcon(int seq) {
     BrandIconCache.instance
         .resolveIcon(iconUrl: widget.iconUrl, serviceUrl: widget.serviceUrl)
         .then((bytes) {
-      if (mounted && bytes != null) {
+      if (mounted && seq == _loadSeq && bytes != null) {
         setState(() => _fetchedBytes = bytes);
       }
     });
@@ -122,6 +162,7 @@ class _BrandSquircleState extends State<BrandSquircle> {
   @override
   Widget build(BuildContext context) {
     final bg = AppTheme.parseHexColor(widget.brandColorHex);
+    final isMicro = widget.size <= 24;
     final radius = BorderRadius.circular(widget.size * 0.27);
     final bytes = _fetchedBytes;
 
@@ -129,28 +170,31 @@ class _BrandSquircleState extends State<BrandSquircle> {
       return Container(
         width: widget.size,
         height: widget.size,
-        padding: EdgeInsets.all(widget.size * 0.14),
+        padding: EdgeInsets.all(widget.size * (isMicro ? 0.08 : 0.14)),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: radius,
-          border: Border.all(color: const Color(0x18000000)),
+          border: Border.all(
+            color: const Color(0x18000000),
+            width: isMicro ? 0.5 : 1.0,
+          ),
           boxShadow: [
             BoxShadow(
-              color: bg.withValues(alpha: 0.16),
-              blurRadius: 8,
-              offset: const Offset(0, 3),
+              color: bg.withValues(alpha: isMicro ? 0.12 : 0.16),
+              blurRadius: isMicro ? 2 : 8,
+              offset: Offset(0, isMicro ? 1 : 3),
             ),
           ],
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(widget.size * 0.15),
+          borderRadius: BorderRadius.circular(widget.size * 0.16),
           child: Image.memory(
             bytes,
             fit: BoxFit.contain,
             errorBuilder: (_, _, _) => Icon(
               iconForName(widget.iconName),
               color: bg,
-              size: widget.iconSize ?? widget.size * 0.52,
+              size: widget.iconSize ?? widget.size * 0.56,
             ),
           ),
         ),
@@ -165,16 +209,16 @@ class _BrandSquircleState extends State<BrandSquircle> {
         borderRadius: radius,
         boxShadow: [
           BoxShadow(
-            color: bg.withValues(alpha: 0.28),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
+            color: bg.withValues(alpha: isMicro ? 0.18 : 0.28),
+            blurRadius: isMicro ? 2 : 10,
+            offset: Offset(0, isMicro ? 1 : 4),
           ),
         ],
       ),
       child: Icon(
         iconForName(widget.iconName),
         color: Colors.white,
-        size: widget.iconSize ?? widget.size * 0.52,
+        size: widget.iconSize ?? widget.size * (isMicro ? 0.58 : 0.52),
       ),
     );
   }

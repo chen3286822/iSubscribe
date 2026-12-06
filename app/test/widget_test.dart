@@ -74,6 +74,52 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
   });
 
+  testWidgets('Add Subscription supports inline category filtering and fuzzy name autocomplete', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final testDb = AppDatabase(NativeDatabase.memory());
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(testDb),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          locale: const Locale('zh'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: const SubscriptionFormScreen(),
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    // Tap category chip to show all templates in that category inline
+    await tester.ensureVisible(find.text('电商与生活会员'));
+    await tester.tap(find.text('电商与生活会员'));
+    await tester.pump();
+    expect(find.text('京东 PLUS 会员'), findsOneWidget);
+
+    // Type a fuzzy shorthand into 服务名称 field and select candidate
+    await tester.ensureVisible(find.byType(TextFormField).first);
+    await tester.enterText(find.byType(TextFormField).first, 'b站');
+    await tester.pump();
+    expect(find.text('匹配预设模板（点击一键填充）'), findsOneWidget);
+    expect(find.text('哔哩哔哩大会员'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('哔哩哔哩大会员'));
+    await tester.tap(find.text('哔哩哔哩大会员'));
+    await tester.pump();
+    expect(find.widgetWithText(TextFormField, '哔哩哔哩大会员'), findsOneWidget);
+    expect(find.text('匹配预设模板（点击一键填充）'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 50));
+    await testDb.close();
+    await tester.pump(const Duration(milliseconds: 50));
+  });
+
   testWidgets('Settings displays Categories and Payment Methods as two separate items', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final testDb = AppDatabase(NativeDatabase.memory());

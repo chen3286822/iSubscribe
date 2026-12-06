@@ -1958,6 +1958,78 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'到期与降级节点已由上方等级队列托管：{summary}'**
   String datesManagedByTiersHint(String summary);
+
+  /// No description provided for @matchingPresetsHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'匹配预设模板（点击一键填充）'**
+  String get matchingPresetsHint;
+
+  /// No description provided for @verifyNasData.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看云端数据'**
+  String get verifyNasData;
+
+  /// No description provided for @nasCloudDataTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'NAS 云端数据校验'**
+  String get nasCloudDataTitle;
+
+  /// No description provided for @nasCloudSummary.
+  ///
+  /// In zh, this message translates to:
+  /// **'云端版本 v{version} · 订阅 {subs} 项（生效中 {active} 项）· 历史流水 {records} 条 · 分类 {categories} 个'**
+  String nasCloudSummary(
+    int version,
+    int subs,
+    int active,
+    int records,
+    int categories,
+  );
+
+  /// No description provided for @nasLastSyncAt.
+  ///
+  /// In zh, this message translates to:
+  /// **'上次同步'**
+  String get nasLastSyncAt;
+
+  /// No description provided for @nasServerVersion.
+  ///
+  /// In zh, this message translates to:
+  /// **'同步版本'**
+  String get nasServerVersion;
+
+  /// No description provided for @nasPendingUploads.
+  ///
+  /// In zh, this message translates to:
+  /// **'待上传 {count} 项'**
+  String nasPendingUploads(int count);
+
+  /// No description provided for @nasAllUploaded.
+  ///
+  /// In zh, this message translates to:
+  /// **'本地变更已全部上传'**
+  String get nasAllUploaded;
+
+  /// No description provided for @nasNoRemoteSubscriptions.
+  ///
+  /// In zh, this message translates to:
+  /// **'NAS 云端当前还没有订阅记录'**
+  String get nasNoRemoteSubscriptions;
+
+  /// No description provided for @icsSetupGuideTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'Windows / macOS / iOS 添加日历订阅指南'**
+  String get icsSetupGuideTitle;
+
+  /// No description provided for @icsSetupGuideBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前订阅链接：\n{url}\n\n1. Windows 新版 Outlook（Windows 11 默认「日历」应用）：\n左侧点击「日历」图标 → 添加日历 → 从 Web 订阅 → 粘贴链接并保存。\n⚠️ 注意：新版 Outlook 通过微软云端抓取日历，要求链接必须为公网可访问的 HTTPS 地址；若您的 NAS 为局域网（192.168.x.x）或 Tailscale 私有 IP（100.x.x.x），新版 Outlook 无法直接拉取。\n\n2. Windows 局域网 / Tailscale 私有 IP 推荐方案：\n• Mozilla Thunderbird（免费桌面客户端）：日历标签页 → 新建日历 → 在网络上 → 粘贴此 .ics 链接即可本地直连 NAS 自动刷新。\n• 经典版 Outlook 桌面客户端：文件 → 账户设置 → Internet 日历 → 新建 → 粘贴链接。\n• 或直接在浏览器打开此链接下载 .ics 文件后双击导入（静态导入，不自动更新）。\n\n3. iPhone / macOS 系统日历：\n• iPhone：设置 → App → 日历 → 日历账户 → 添加账户 → 其他 → 添加已订阅的日历。\n• macOS：打开「日历」App → 文件 → 新建日历订阅（Command+Option+S）→ 粘贴链接。'**
+  String icsSetupGuideBody(String url);
 }
 
 class _AppLocalizationsDelegate

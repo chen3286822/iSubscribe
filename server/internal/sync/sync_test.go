@@ -162,3 +162,74 @@ func TestPushPullLWWAndTombstones(t *testing.T) {
 
 func strPtr(v string) *string { return &v }
 func floatPtr(v float64) *float64 { return &v }
+
+func TestStatusHandlerReportsNonDeletedCountsAndRecentSubscriptions(t *testing.T) {
+	_, syncSvc, u1, u2 := setupSyncTest(t)
+
+	delAt := int64(2500)
+	pushBundle(t, syncSvc, u1, syncpkg.EntityBundle{
+		Categories: []syncpkg.CategoryDTO{{
+			ID: "cat-1", Name: "Streaming", IconName: "film", Color: "#E50914", SortOrder: 1,
+			CreatedAtMs: 1000, UpdatedAtMs: 1000,
+		}},
+		PaymentMethods: []syncpkg.PaymentMethodDTO{{
+			ID: "pm-1", Name: "Alipay", Type: "alipay", Color: "#1677FF",
+			CreatedAtMs: 1000, UpdatedAtMs: 1000,
+		}},
+		Subscriptions: []syncpkg.SubscriptionDTO{
+			{
+				ID: "sub-active", Name: "Bilibili", Status: "active", Price: 25.0, Currency: "CNY",
+				StartDate: "2026-01-01", CreatedAtMs: 1000, UpdatedAtMs: 2000,
+			},
+			{
+				ID: "sub-paused", Name: "Netflix", Status: "paused", Price: 93.0, Currency: "HKD",
+				StartDate: "2026-01-01", CreatedAtMs: 1000, UpdatedAtMs: 2100,
+			},
+			{
+				ID: "sub-deleted", Name: "DeletedItem", Status: "active", Price: 10.0, Currency: "USD",
+				StartDate: "2026-01-01", CreatedAtMs: 1000, UpdatedAtMs: 2500, DeletedAtMs: &delAt,
+			},
+		},
+		BillingRecords: []syncpkg.BillingRecordDTO{{
+			ID: "rec-1", SubscriptionID: "sub-active", BilledDate: "2026-01-01",
+			Amount: 25.0, MyShareAmount: 25.0, Currency: "CNY", RateToBase: 1.0,
+			Status: "paid", CreatedAtMs: 1000, UpdatedAtMs: 2000,
+		}},
+	})
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/sync/status", nil)
+	req = req.WithContext(auth.WithUserID(req.Context(), u1))
+	rec := httptest.NewRecorder()
+	syncSvc.StatusHandler(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status handler failed: %d %s", rec.Code, rec.Body.String())
+	}
+
+	var st syncpkg.StatusResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &st); err != nil {
+		t.Fatalf("decode status resp: %v", err)
+	}
+	if st.ServerVersion != 6 {
+		t.Fatalf("expected server_version 6, got %d", st.ServerVersion)
+	}
+	if st.SubscriptionsCount != 2 || st.ActiveSubscriptionsCount != 1 {
+		t.Fatalf("unexpected subscription counts: %+v", st)
+	}
+	if st.BillingRecordsCount != 1 || st.CategoriesCount != 1 || st.PaymentMethodsCount != 1 {
+		t.Fatalf("unexpected auxiliary counts: %+v", st)
+	}
+	if len(st.RecentSubscriptions) != 2 || st.RecentSubscriptions[0].Name != "Netflix" || st.RecentSubscriptions[1].Name != "Bilibili" {
+		t.Fatalf("unexpected recent_subscriptions: %+v", st.RecentSubscriptions)
+	}
+
+	// Cross-user isolation: u2 must see zeroes.
+	req2 := httptest.NewRequest(http.MethodGet, "/api/v1/sync/status", nil)
+	req2 = req2.WithContext(auth.WithUserID(req2.Context(), u2))
+	rec2 := httptest.NewRecorder()
+	syncSvc.StatusHandler(rec2, req2)
+	var st2 syncpkg.StatusResponse
+	_ = json.Unmarshal(rec2.Body.Bytes(), &st2)
+	if st2.SubscriptionsCount != 0 || len(st2.RecentSubscriptions) != 0 {
+		t.Fatalf("expected isolated empty status for u2, got %+v", st2)
+	}
+}

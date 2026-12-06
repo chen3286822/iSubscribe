@@ -141,6 +141,28 @@ type PullResponse struct {
 	HasMore        bool               `json:"has_more"`
 }
 
+// RecentSubscriptionSummary is a lightweight summary of a synced subscription stored on NAS.
+type RecentSubscriptionSummary struct {
+	ID          string  `json:"id"`
+	Name        string  `json:"name"`
+	Status      string  `json:"status"`
+	Price       float64 `json:"price"`
+	Currency    string  `json:"currency"`
+	UpdatedAtMs int64   `json:"updated_at_ms"`
+}
+
+// StatusResponse reports current cloud-stored entity counts and recent subscriptions for verification.
+type StatusResponse struct {
+	ServerVersion            int64                       `json:"server_version"`
+	SubscriptionsCount       int                         `json:"subscriptions_count"`
+	ActiveSubscriptionsCount int                         `json:"active_subscriptions_count"`
+	BillingRecordsCount      int                         `json:"billing_records_count"`
+	CategoriesCount          int                         `json:"categories_count"`
+	PaymentMethodsCount      int                         `json:"payment_methods_count"`
+	LastUpdatedAtMs          int64                       `json:"last_updated_at_ms"`
+	RecentSubscriptions      []RecentSubscriptionSummary `json:"recent_subscriptions"`
+}
+
 // Service implements bidirectional delta sync with LWW conflict resolution and monotonic versions.
 type Service struct {
 	db *sql.DB
@@ -412,6 +434,103 @@ func (s *Service) PullHandler(w http.ResponseWriter, r *http.Request) {
 		ServerVersion:  cutoff,
 		HasMore:        hasMore,
 	})
+}
+
+// StatusHandler handles GET /api/v1/sync/status so clients can verify data stored on the NAS.
+func (s *Service) StatusHandler(w http.ResponseWriter, r *http.Request) {
+	userID, ok := auth.UserIDFromContext(r.Context())
+	if !ok {
+		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized", "authentication required")
+		return
+	}
+
+	tx, err := s.db.BeginTx(r.Context(), &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		httpx.WriteError(w, http.StatusInternalServerError, "db_error", "failed to start status transaction")
+		return
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	resp := StatusResponse{
+		RecentSubscriptions: make([]RecentSubscriptionSummary, 0),
+	}
+
+	err = tx.QueryRowContext(
+		r.Context(),
+		`SELECT current_version, updated_at_ms FROM user_sync_state WHERE user_id = ?`,
+		userID,
+	).Scan(&resp.ServerVersion, &resp.LastUpdatedAtMs)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		httpx.WriteError(w, http.StatusInternalServerError, "db_error", "failed to query sync state")
+		return
+	}
+
+	if err := tx.QueryRowContext(
+		r.Context(),
+		`SELECT COUNT(*), COALESCE(SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END), 0)
+		 FROM subscriptions WHERE user_id = ? AND deleted_at_ms IS NULL`,
+		userID,
+	).Scan(&resp.SubscriptionsCount, &resp.ActiveSubscriptionsCount); err != nil {
+		httpx.WriteError(w, http.StatusInternalServerError, "db_error", "failed to count subscriptions")
+		return
+	}
+
+	if err := tx.QueryRowContext(
+		r.Context(),
+		`SELECT COUNT(*) FROM billing_records WHERE user_id = ? AND deleted_at_ms IS NULL`,
+		userID,
+	).Scan(&resp.BillingRecordsCount); err != nil {
+		httpx.WriteError(w, http.StatusInternalServerError, "db_error", "failed to count billing records")
+		return
+	}
+
+	if err := tx.QueryRowContext(
+		r.Context(),
+		`SELECT COUNT(*) FROM categories WHERE user_id = ? AND deleted_at_ms IS NULL`,
+		userID,
+	).Scan(&resp.CategoriesCount); err != nil {
+		httpx.WriteError(w, http.StatusInternalServerError, "db_error", "failed to count categories")
+		return
+	}
+
+	if err := tx.QueryRowContext(
+		r.Context(),
+		`SELECT COUNT(*) FROM payment_methods WHERE user_id = ? AND deleted_at_ms IS NULL`,
+		userID,
+	).Scan(&resp.PaymentMethodsCount); err != nil {
+		httpx.WriteError(w, http.StatusInternalServerError, "db_error", "failed to count payment methods")
+		return
+	}
+
+	rows, err := tx.QueryContext(
+		r.Context(),
+		`SELECT id, name, status, price, currency, updated_at_ms
+		 FROM subscriptions
+		 WHERE user_id = ? AND deleted_at_ms IS NULL
+		 ORDER BY updated_at_ms DESC
+		 LIMIT 30`,
+		userID,
+	)
+	if err != nil {
+		httpx.WriteError(w, http.StatusInternalServerError, "db_error", "failed to load recent subscriptions")
+		return
+	}
+	defer func() { _ = rows.Close() }()
+
+	for rows.Next() {
+		var item RecentSubscriptionSummary
+		if err := rows.Scan(&item.ID, &item.Name, &item.Status, &item.Price, &item.Currency, &item.UpdatedAtMs); err != nil {
+			httpx.WriteError(w, http.StatusInternalServerError, "db_error", "failed to scan subscription summary")
+			return
+		}
+		resp.RecentSubscriptions = append(resp.RecentSubscriptions, item)
+	}
+	if err := rows.Err(); err != nil {
+		httpx.WriteError(w, http.StatusInternalServerError, "db_error", "failed to iterate subscription summaries")
+		return
+	}
+
+	httpx.WriteJSON(w, http.StatusOK, resp)
 }
 
 func ensureUserSyncVersion(ctx context.Context, tx *sql.Tx, userID string) (int64, error) {

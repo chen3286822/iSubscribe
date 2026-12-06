@@ -89,4 +89,26 @@ void main() {
       expect(presetKeys.contains(k), isTrue, reason: 'Missing requested preset: $k');
     }
   });
+
+  test('fuzzySearch matches aliases, domains, multi-tokens, and subsequences', () {
+    const all = PresetRepository.builtInPresets;
+
+    final bili = PresetRepository.fuzzySearch(all, 'b站');
+    expect(bili.first.key, 'bilibili');
+
+    final wyy = PresetRepository.fuzzySearch(all, 'wyy');
+    expect(wyy.first.key, 'netease_music');
+
+    final jd = PresetRepository.fuzzySearch(all, '京东');
+    expect(jd.first.key, 'jd_plus');
+
+    final subseq = PresetRepository.fuzzySearch(all, 'cgpt');
+    expect(subseq.any((p) => p.key == 'chatgpt'), isTrue);
+
+    final domain = PresetRepository.fuzzySearch(all, 'mihoyo');
+    expect(domain.length, greaterThanOrEqualTo(3));
+
+    final empty = PresetRepository.fuzzySearch(all, '', limit: 5);
+    expect(empty.length, 5);
+  });
 }

@@ -165,4 +165,239 @@ class PresetRepository {
     _cached = builtInPresets;
     return _cached!;
   }
+
+  /// Ordered preset categories with immediate bilingual fallback labels so
+  /// Frame 1 renders category chips before Drift streams finish loading.
+  static const List<(String key, String zhLabel, String enLabel)>
+      presetCategories = [
+    ('ai', 'AI 服务', 'AI Services'),
+    ('tools', '效率与工具', 'Productivity'),
+    ('security', '安全与隐私', 'Security'),
+    ('cloud', '云存储与网盘', 'Cloud Storage'),
+    ('entertainment', '视频与流媒体', 'Streaming'),
+    ('music-reading', '音乐与阅读', 'Music & Reading'),
+    ('shopping', '电商与生活会员', 'Shopping & Life'),
+    ('gaming', '游戏与加速', 'Gaming'),
+    ('network', '服务器与域名', 'Servers & Domains'),
+    ('telecom', '通讯与宽带', 'Telecom'),
+    ('dining', '餐饮与快餐', 'Dining'),
+    ('fitness', '运动与健身', 'Fitness'),
+    ('social', '社交与社区', 'Social'),
+  ];
+
+  static const Map<String, List<String>> presetAliases = {
+    'chatgpt': ['gpt', 'openai', 'chatgpt', 'ai'],
+    'claude': ['claude', 'anthropic'],
+    'gemini': ['gemini', 'google', '谷歌'],
+    'cursor': ['cursor', 'ide'],
+    'copilot': ['github', 'copilot'],
+    'midjourney': ['mj', 'midjourney', '绘图'],
+    'perplexity': ['perplexity', 'pplx'],
+    'deepseek': ['ds', '深度求索', 'deepseek'],
+    'kimi': ['kimi', '月之暗面', 'moonshot'],
+    'doubao': ['豆包', 'db', '字节', 'doubao'],
+    'notion': ['notion', '笔记'],
+    'raycast': ['raycast', 'rc'],
+    'setapp': ['setapp'],
+    'wps': ['wps', '金山', '办公'],
+    'feishu': ['飞书', 'fs', 'feishu', 'lark'],
+    'yuque': ['语雀', 'yq', 'yuque'],
+    'adobe_cc': ['adobe', 'ps', 'cc', 'photoshop'],
+    '1password': ['1p', '1password', '密码'],
+    'bitwarden': ['bitwarden', 'bw', '密码'],
+    'proton': ['proton', 'vpn', 'mail'],
+    'tailscale': ['tailscale', 'ts', '组网'],
+    'icloud_50': ['苹果', 'icloud', '云空间', 'apple', '50g'],
+    'icloud_200': ['苹果', 'icloud', '云空间', 'apple', '200g'],
+    'icloud_2tb': ['苹果', 'icloud', '云空间', 'apple', '2t', '2tb'],
+    'google_one': ['google one', '谷歌网盘'],
+    'onedrive': ['微软', 'office', '365', 'm365', 'onedrive', 'microsoft'],
+    'baidu_pan': ['百度', '度盘', '网盘', 'bd', 'baidu'],
+    'quark_pan': ['夸克', 'kk', '网盘', 'quark'],
+    'aliyun_pan': ['阿里', '网盘', 'alipan', 'aliyun'],
+    'jianguoyun': ['坚果云', 'jgy', 'webdav'],
+    'dropbox': ['dropbox', 'dbx'],
+    'netflix': ['netflix', 'nf', '奈飞', '网飞'],
+    'youtube': ['youtube', 'yt', '油管', 'ytb'],
+    'disney': ['disney', '迪士尼', 'd+'],
+    'apple_one': ['apple one', '苹果全家桶'],
+    'bilibili': ['b站', 'bili', 'blbl', '小破站', '哔哩哔哩', '大会员'],
+    'iqiyi': ['爱奇艺', 'aqy', '奇异果', 'iqiyi'],
+    'tencent_video': ['腾讯', 'tx', 'qq视频', 'vqq', '腾讯视频'],
+    'youku': ['优酷', 'yk', '酷喵', 'youku'],
+    'mango_tv': ['芒果', 'mgtv', 'mg'],
+    'spotify': ['spotify', '声田'],
+    'apple_music': ['apple music', 'am', '苹果音乐'],
+    'netease_music': ['网易云', 'wyy', '云音乐', '163', '黑胶'],
+    'qq_music': ['qq音乐', '绿钻', 'qqm', 'qq music'],
+    'kugou_music': ['酷狗', 'kg', 'kugou'],
+    'qishui_music': ['汽水', 'qs', '抖音音乐'],
+    'weread': ['微信读书', 'wxds', '读书', 'weread'],
+    'qq_read': ['qq阅读', '阅读'],
+    'qidian_read': ['起点', 'qd', '小说', 'qidian'],
+    'ximalaya': ['喜马拉雅', 'xmly', '听书'],
+    '88vip': ['淘宝', 'tb', 'taobao', '天猫', '88vip'],
+    'jd_plus': ['京东', 'jd', 'plus'],
+    'hema_diamond': ['盒马', 'hm', 'hema', '钻石卡'],
+    'pdd_month_card': ['拼多多', 'pdd', '月卡'],
+    'amazon_prime': ['amazon', 'prime', '亚马逊'],
+    'meituan': ['美团', 'mt', '外卖', '神会员'],
+    'eleme': ['饿了么', 'elm', '外卖', '吃货卡'],
+    'sams_club': ['山姆', 'sm', 'sams'],
+    'costco': ['开市客', 'costco'],
+    'ps_plus': ['ps', 'psn', 'playstation', '索尼'],
+    'xbox_gp': ['xbox', 'xgp', 'game pass'],
+    'nintendo': ['ns', 'switch', '任天堂', 'nso'],
+    'uu_booster': ['uu', '加速器', '网易uu'],
+    'dnf_mobile_black_diamond': ['地下城', 'dnf', '黑钻', '勇士'],
+    'genshin_welkin': ['原神', 'ys', '月卡', '空月', 'mihoyo'],
+    'hsr_express_pass': ['星铁', '崩铁', '崩坏', 'hsr', 'mihoyo'],
+    'zzz_inter_knot': ['绝区零', 'zql', 'zzz', 'mihoyo'],
+    'tencent_cvm': ['腾讯云', 'cvm', '服务器', 'txy'],
+    'tencent_domain': ['腾讯云', 'dnspod', '域名'],
+    'aliyun_ecs': ['阿里云', 'ecs', '服务器', 'aly'],
+    'cloudflare_domain': ['cloudflare', 'cf', '域名'],
+    'mobile_plan': ['话费', '手机套餐', '月租'],
+    'broadband': ['宽带', '光纤', '家庭宽带'],
+    'china_telecom_monthly': ['电信', 'dx', '189', '话费', '月租'],
+    'china_telecom_family': ['电信', 'dx', '189', '宽带', '家庭套餐'],
+    'china_mobile_monthly': ['移动', 'yd', '10086', '话费', '月租'],
+    'china_mobile_family': ['移动', 'yd', '10086', '宽带', '家庭套餐'],
+    'china_unicom_monthly': ['联通', 'lt', '10010', '话费', '月租'],
+    'china_unicom_family': ['联通', 'lt', '10010', '宽带', '家庭套餐'],
+    'kfc_dashen': ['肯德基', 'kfc', '大神卡'],
+    'mcdonalds_ohcard': ['麦当劳', 'mdl', '金拱门', '麦金卡', 'm记'],
+    'burger_king_card': ['汉堡王', 'hbw', 'bk', '国王卡'],
+    'pizzahut_card': ['必胜客', 'bsk', '尊享卡'],
+    'luckin_coffee': ['瑞幸', 'rx', '咖啡', 'luckin', '生椰'],
+    'leo_fitness': ['乐刻', 'lk', '健身'],
+    'keep': ['keep', '健身'],
+    'xunji': ['训记', 'xj', '健身'],
+    'zhihu': ['知乎', 'zh', '盐选'],
+    'hupu_vip': ['虎扑', 'hp', 'hupu'],
+    'tieba_vip': ['贴吧', 'tb', '百度贴吧'],
+    'weibo_vip': ['微博', 'wb', 'weibo'],
+  };
+
+  static String _compact(String s) =>
+      s.toLowerCase().replaceAll(RegExp(r'[\s_\-:：/()（）.·+]+'), '');
+
+  /// Subsequence tightness score in `0..60`, or `0` if [needle] is not an
+  /// ordered subsequence of [haystack].
+  static int _subsequenceScore(String needle, String haystack) {
+    if (needle.length < 2 || haystack.isEmpty || needle.length > haystack.length) {
+      return 0;
+    }
+    var ni = 0;
+    var firstMatch = -1;
+    var lastMatch = -1;
+    for (var hi = 0; hi < haystack.length && ni < needle.length; hi++) {
+      if (haystack.codeUnitAt(hi) == needle.codeUnitAt(ni)) {
+        if (firstMatch < 0) firstMatch = hi;
+        lastMatch = hi;
+        ni++;
+      }
+    }
+    if (ni < needle.length) return 0;
+    final span = (lastMatch - firstMatch + 1).clamp(needle.length, 999);
+    final compactness = (needle.length / span).clamp(0.0, 1.0);
+    return 42 + (compactness * 18).round();
+  }
+
+  /// Ranks [presets] against [query] across service name, key, domain, and
+  /// Chinese/English/Pinyin shorthand aliases, supporting multi-token &
+  /// subsequence fuzzy matching.
+  static List<ServicePreset> fuzzySearch(
+    List<ServicePreset> presets,
+    String query, {
+    int limit = 8,
+  }) {
+    final trimmed = query.trim().toLowerCase();
+    if (trimmed.isEmpty) {
+      return limit > 0 ? presets.take(limit).toList() : presets;
+    }
+    final qCompact = _compact(trimmed);
+    final tokens = trimmed
+        .split(RegExp(r'\s+'))
+        .where((t) => t.isNotEmpty)
+        .toList();
+
+    final scored = <({ServicePreset preset, int score, int index})>[];
+    for (var i = 0; i < presets.length; i++) {
+      final p = presets[i];
+      final nameLower = p.name.toLowerCase();
+      final keyLower = p.key.toLowerCase();
+      final urlLower = p.url.toLowerCase();
+      final aliases = presetAliases[p.key] ?? const <String>[];
+
+      final nameCompact = _compact(nameLower);
+      final keyCompact = _compact(keyLower);
+      final urlCompact = _compact(urlLower);
+      final aliasCompacts = aliases.map(_compact).toList();
+
+      var bestScore = 0;
+
+      // 1. Exact / prefix match
+      if (nameLower == trimmed ||
+          keyLower == trimmed ||
+          (qCompact.isNotEmpty &&
+              (nameCompact == qCompact ||
+                  keyCompact == qCompact ||
+                  aliasCompacts.any((a) => a == qCompact)))) {
+        bestScore = 100;
+      } else if (nameLower.startsWith(trimmed) ||
+          keyLower.startsWith(trimmed) ||
+          (qCompact.isNotEmpty &&
+              (nameCompact.startsWith(qCompact) ||
+                  keyCompact.startsWith(qCompact) ||
+                  aliasCompacts.any((a) => a.startsWith(qCompact))))) {
+        bestScore = 92;
+      }
+      // 2. Direct substring match
+      else if (nameLower.contains(trimmed) ||
+          keyLower.contains(trimmed) ||
+          urlLower.contains(trimmed) ||
+          aliases.any((a) => a.toLowerCase().contains(trimmed)) ||
+          (qCompact.isNotEmpty &&
+              (nameCompact.contains(qCompact) ||
+                  keyCompact.contains(qCompact) ||
+                  urlCompact.contains(qCompact) ||
+                  aliasCompacts.any((a) => a.contains(qCompact))))) {
+        bestScore = 80;
+      }
+      // 3. Multi-token AND match
+      else if (tokens.length > 1) {
+        final combined =
+            '$nameLower $keyLower $urlLower ${aliases.join(' ').toLowerCase()}';
+        if (tokens.every(combined.contains)) {
+          bestScore = 72;
+        }
+      }
+
+      // 4. Ordered character subsequence match (e.g. "cgpt" -> "ChatGPT Plus", "qq绿" -> "QQ 音乐绿钻")
+      if (bestScore == 0 && qCompact.length >= 2) {
+        final candidates = [nameCompact, keyCompact, ...aliasCompacts];
+        for (final c in candidates) {
+          final subScore = _subsequenceScore(qCompact, c);
+          if (subScore > bestScore) {
+            bestScore = subScore;
+          }
+        }
+      }
+
+      if (bestScore > 0) {
+        scored.add((preset: p, score: bestScore, index: i));
+      }
+    }
+
+    scored.sort((a, b) {
+      final byScore = b.score.compareTo(a.score);
+      return byScore != 0 ? byScore : a.index.compareTo(b.index);
+    });
+
+    if (limit > 0 && scored.length > limit) {
+      return scored.take(limit).map((e) => e.preset).toList();
+    }
+    return scored.map((e) => e.preset).toList();
+  }
 }

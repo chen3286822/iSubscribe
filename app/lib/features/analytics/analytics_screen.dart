@@ -9,6 +9,7 @@ import '../../core/providers/app_providers.dart';
 import '../../core/security/app_lock_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/brand_icon_helper.dart';
+import '../../core/widgets/responsive_layout.dart';
 import '../../l10n/app_localizations.dart';
 
 class AnalyticsScreen extends ConsumerWidget {
@@ -84,6 +85,141 @@ class AnalyticsScreen extends ConsumerWidget {
 
     final isWide = MediaQuery.sizeOf(context).width >= 820;
 
+    final paymentCard = Card(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              l10n.paymentBreakdown,
+              style: Theme.of(context)
+                  .textTheme
+                  .titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 12),
+            if (pmTotals.isEmpty)
+              Text(
+                '-',
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              )
+            else
+              ...pmTotals.entries.map((entry) {
+                final pm = pmMap[entry.key];
+                final color = AppTheme.parseHexColor(
+                  pm?.color ?? '#007AFF',
+                );
+                final ratio =
+                    totalMonthly > 0 ? (entry.value / totalMonthly) : 0.0;
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              pm?.name ?? entry.key,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            masked
+                                ? '••••'
+                                : '$baseSym${entry.value.toStringAsFixed(2)}${l10n.perMonth} (${(ratio * 100).toStringAsFixed(0)}%)',
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 5),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(5),
+                        child: LinearProgressIndicator(
+                          value: ratio.clamp(0.0, 1.0),
+                          minHeight: 8,
+                          backgroundColor: color.withValues(alpha: 0.14),
+                          valueColor: AlwaysStoppedAnimation(color),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }),
+          ],
+        ),
+      ),
+    );
+
+    final buyoutCard = Card(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              l10n.buyoutRanking,
+              style: Theme.of(context)
+                  .textTheme
+                  .titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 12),
+            if (buyouts.isEmpty)
+              Text(
+                l10n.noBuyouts,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              )
+            else
+              ...buyouts.map((b) {
+                final daily = BillingCalculator.buyoutDailyAmortizationInBase(
+                  b,
+                  converter,
+                  useMyShare: useMyShare,
+                );
+                return ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: BrandSquircle(
+                    iconName: b.iconName,
+                    brandColorHex: b.brandColor,
+                    iconUrl: b.iconUrl,
+                    serviceUrl: b.url,
+                    size: 40,
+                  ),
+                  title: Text(
+                    b.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: Text(
+                    '${AppDatabase.formatDate(b.startDate)} → ${b.endDate != null ? AppDatabase.formatDate(b.endDate!) : '∞'}',
+                  ),
+                  trailing: Text(
+                    masked
+                        ? '••••'
+                        : '$baseSym${daily.toStringAsFixed(2)}${l10n.perDay}',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.appleGreen,
+                    ),
+                  ),
+                );
+              }),
+          ],
+        ),
+      ),
+    );
+
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -91,190 +227,75 @@ class AnalyticsScreen extends ConsumerWidget {
           style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 24),
         ),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-        children: [
-          if (isWide)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: _CategoryDonutCard(
-                    l10n: l10n,
-                    catTotals: catTotals,
-                    catMap: catMap,
-                    totalMonthly: totalMonthly,
-                    baseSym: baseSym,
-                    masked: masked,
+      body: ResponsivePageBody(
+        maxWidth: 1400,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+          children: [
+            if (isWide)
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: _CategoryDonutCard(
+                      l10n: l10n,
+                      catTotals: catTotals,
+                      catMap: catMap,
+                      totalMonthly: totalMonthly,
+                      baseSym: baseSym,
+                      masked: masked,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: _MonthlyTrendCard(
-                    l10n: l10n,
-                    monthKeys: monthKeys,
-                    historyByMonth: historyByMonth,
-                    projectedMonthly: totalMonthly,
-                    baseSym: baseSym,
-                    masked: masked,
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: _MonthlyTrendCard(
+                      l10n: l10n,
+                      monthKeys: monthKeys,
+                      historyByMonth: historyByMonth,
+                      projectedMonthly: totalMonthly,
+                      baseSym: baseSym,
+                      masked: masked,
+                    ),
                   ),
-                ),
-              ],
-            )
-          else ...[
-            _CategoryDonutCard(
-              l10n: l10n,
-              catTotals: catTotals,
-              catMap: catMap,
-              totalMonthly: totalMonthly,
-              baseSym: baseSym,
-              masked: masked,
-            ),
+                ],
+              )
+            else ...[
+              _CategoryDonutCard(
+                l10n: l10n,
+                catTotals: catTotals,
+                catMap: catMap,
+                totalMonthly: totalMonthly,
+                baseSym: baseSym,
+                masked: masked,
+              ),
+              const SizedBox(height: 14),
+              _MonthlyTrendCard(
+                l10n: l10n,
+                monthKeys: monthKeys,
+                historyByMonth: historyByMonth,
+                projectedMonthly: totalMonthly,
+                baseSym: baseSym,
+                masked: masked,
+              ),
+            ],
             const SizedBox(height: 14),
-            _MonthlyTrendCard(
-              l10n: l10n,
-              monthKeys: monthKeys,
-              historyByMonth: historyByMonth,
-              projectedMonthly: totalMonthly,
-              baseSym: baseSym,
-              masked: masked,
-            ),
+
+            if (isWide)
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: paymentCard),
+                  const SizedBox(width: 14),
+                  Expanded(child: buyoutCard),
+                ],
+              )
+            else ...[
+              paymentCard,
+              const SizedBox(height: 14),
+              buyoutCard,
+            ],
           ],
-          const SizedBox(height: 14),
-
-          // Payment method breakdown
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    l10n.paymentBreakdown,
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 12),
-                  if (pmTotals.isEmpty)
-                    Text(
-                      '-',
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                    )
-                  else
-                    ...pmTotals.entries.map((entry) {
-                      final pm = pmMap[entry.key];
-                      final color = AppTheme.parseHexColor(
-                        pm?.color ?? '#007AFF',
-                      );
-                      final ratio =
-                          totalMonthly > 0 ? (entry.value / totalMonthly) : 0.0;
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  pm?.name ?? entry.key,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                Text(
-                                  masked
-                                      ? '••••'
-                                      : '$baseSym${entry.value.toStringAsFixed(2)}${l10n.perMonth} (${(ratio * 100).toStringAsFixed(0)}%)',
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 5),
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(5),
-                              child: LinearProgressIndicator(
-                                value: ratio.clamp(0.0, 1.0),
-                                minHeight: 8,
-                                backgroundColor: color.withValues(alpha: 0.14),
-                                valueColor: AlwaysStoppedAnimation(color),
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    }),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 14),
-
-          // One-time buyout amortization ranking
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    l10n.buyoutRanking,
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 12),
-                  if (buyouts.isEmpty)
-                    Text(
-                      l10n.noBuyouts,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                    )
-                  else
-                    ...buyouts.map((b) {
-                      final daily =
-                          BillingCalculator.buyoutDailyAmortizationInBase(
-                        b,
-                        converter,
-                        useMyShare: useMyShare,
-                      );
-                      return ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: BrandSquircle(
-                          iconName: b.iconName,
-                          brandColorHex: b.brandColor,
-                          iconUrl: b.iconUrl,
-                          serviceUrl: b.url,
-                          size: 40,
-                        ),
-                        title: Text(
-                          b.name,
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                        subtitle: Text(
-                          '${AppDatabase.formatDate(b.startDate)} → ${b.endDate != null ? AppDatabase.formatDate(b.endDate!) : '∞'}',
-                        ),
-                        trailing: Text(
-                          masked
-                              ? '••••'
-                              : '$baseSym${daily.toStringAsFixed(2)}${l10n.perDay}',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: AppTheme.appleGreen,
-                          ),
-                        ),
-                      );
-                    }),
-                ],
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

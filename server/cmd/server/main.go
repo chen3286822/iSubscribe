@@ -109,6 +109,7 @@ func NewRouter(
 		pr.Post("/api/v1/auth/ics-token/reset", authSvc.ResetICSTokenHandler)
 		pr.Post("/api/v1/sync/push", syncSvc.PushHandler)
 		pr.Get("/api/v1/sync/pull", syncSvc.PullHandler)
+		pr.Get("/api/v1/sync/status", syncSvc.StatusHandler)
 
 		if notifierSvc != nil {
 			pr.Get("/api/v1/notifiers", notifierSvc.ListChannelsHandler)
