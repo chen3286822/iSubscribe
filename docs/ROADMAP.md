@@ -28,23 +28,23 @@
 
 ---
 
-## Phase 2：全渠道推送与苹果生态增强
+## Phase 2：全渠道推送与苹果生态增强（已完成）
 
-- [ ] **NAS 服务端统一推送引擎 (`Notifier`)**：
-  - [ ] **Bark** 推送（iPhone 原生必达）
-  - [ ] **通用 Webhook**（适配飞书、企业微信、Telegram Bot、ntfy、Discord）
-  - [ ] **SMTP 电子邮件**（扣费倒计时提醒 + 每月 1 日月度账单汇总邮件）
-  - [ ] 客户端设置页配置服务器推送渠道与测试推送按钮
-- [ ] **客户端 WebDAV 同步适配器**：实现 `WebDavSyncProvider`，兼容群晖/威联通自带 WebDAV、坚果云与 Nextcloud，使无 Docker 用户也能跨端同步
-- [ ] **iOS 原生桌面小组件 & 锁屏组件**：展示本月剩余待扣费与最近即将到期订阅
+- [x] **NAS 服务端统一推送引擎 (`Notifier`)**：
+  - [x] **Bark** 推送（iPhone 原生必达）
+  - [x] **通用 Webhook**（适配飞书、企业微信、Telegram Bot、ntfy、Discord）
+  - [x] **SMTP 电子邮件**（扣费倒计时提醒 + 每月 1 日月度账单汇总邮件）
+  - [x] 客户端设置页配置服务器推送渠道与测试推送按钮
+- [x] **客户端 WebDAV 同步适配器**：实现 `WebDavBackend`，兼容群晖/威联通自带 WebDAV、坚果云与 Nextcloud，使无 Docker 用户也能跨端同步
+- [x] **iOS 原生桌面小组件 & 锁屏组件**：展示本月剩余待扣费与最近即将到期订阅（`iSubscribeWidget` + App Group 快照桥接）
 
 ---
 
-## Phase 3：AI 与邮箱半自动录入
+## Phase 3：AI 与邮箱半自动录入（已完成）
 
-- [ ] **AI 截图 / 账单文本识别录入**：
-  - 用户在设置中自配 OpenAI 兼容 API（支持本地 Ollama / DeepSeek / GPT / Gemini）
+- [x] **AI 截图 / 账单文本识别录入**：
+  - 用户在设置中自配 OpenAI 兼容 API（支持本地 Ollama / DeepSeek / GPT / Gemini），未配置时亦支持文本本地规则快速解析
   - 上传支付宝/微信/Apple 扣费截图或粘贴短信/邮件原文，一键解析并预填订阅表单
-- [ ] **NAS 服务端 IMAP 邮箱账单自动扫描**：
-  - 定时只读扫描指定账单邮件（Apple 收据、Stripe、PayPal、支付宝/银行账单）
+- [x] **NAS 服务端 IMAP 邮箱账单自动扫描**：
+  - 定时只读（`EXAMINE` + `BODY.PEEK`）扫描指定账单邮件（Apple 收据、Stripe、PayPal、支付宝/银行账单）
   - 生成客户端「待确认订阅草稿箱」，人工确认后入库，避免误记垃圾邮件

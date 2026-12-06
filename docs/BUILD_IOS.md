@@ -48,6 +48,16 @@
 
 ---
 
+## 2.1 在 Xcode 中启用 iOS 桌面小组件与锁屏组件 (`iSubscribeWidget`)
+
+仓库已提供完整的 WidgetKit SwiftUI 代码（`app/ios/iSubscribeWidget/`）与主工程桥接（`app/ios/Runner/AppDelegate.swift` + `Runner.entitlements`）。在 macOS 上首次打包如需启用桌面/锁屏小组件，只需在 Xcode 中完成以下 3 步绑定：
+
+1. 在 Xcode 菜单选择 **File → New → Target… → Widget Extension**，Product Name 填 `iSubscribeWidget`（取消勾选 Include Live Activity），并将自动生成的模板文件替换为仓库 `app/ios/iSubscribeWidget/` 中已有的 `iSubscribeWidget.swift`、`iSubscribeWidgetBundle.swift`、`Info.plist` 与 `iSubscribeWidget.entitlements`。
+2. 分别选中 **Runner** 与 **iSubscribeWidget** Target 的 **Signing & Capabilities**，添加 **App Groups** 能力并勾选相同的组 ID：`group.com.isubscribe.shared`（Team 选择你的 Apple Developer 团队）。
+3. 重新运行 `flutter run --release`，即可在 iPhone 主屏幕与锁屏界面添加 iSubscribe 桌面/锁屏小组件。
+
+---
+
 ## 3. 关于 iOS 签名的 3 种选择
 
 | 方案 | 费用 | 有效期与限制 | 适用场景 |

@@ -26,6 +26,9 @@ services:
       - ALLOW_REGISTRATION=true
       # 自动刷新汇率间隔（小时）
       - EXCHANGE_RATE_REFRESH_HOURS=12
+      # 后台推送检查间隔（分钟）与 IMAP 只读扫描调度间隔（分钟）
+      - NOTIFY_CHECK_INTERVAL_MINUTES=60
+      - IMAP_SCAN_TICK_MINUTES=15
       - TZ=Asia/Shanghai
     volumes:
       - ./data:/data
@@ -47,6 +50,10 @@ services:
 | `JWT_SECRET` | 自动生成 | JWT 签名密钥；生产环境建议手动配置 >=32 位随机字符 |
 | `ALLOW_REGISTRATION` | `true` | 是否允许注册新用户；自己注册好首个账号后改为 `false` 即可关闭注册 |
 | `EXCHANGE_RATE_REFRESH_HOURS` | `12` | 后台拉取免费汇率接口的时间间隔；断网时自动使用内置兜底汇率 |
+| `NOTIFY_CHECK_INTERVAL_MINUTES` | `60` | 检查订阅扣费预警与每月 1 日月度汇总邮件的周期（分钟） |
+| `IMAP_SCAN_TICK_MINUTES` | `15` | 后台检查已启用只读邮箱扫描用户的调度周期（分钟） |
+
+> 推送渠道（Bark / 飞书 / 企业微信 / Telegram / Discord / ntfy / SMTP）与 IMAP 邮箱只读扫描配置均可在客户端 **设置 → 智能录入与服务端增强** 中可视化管理，无需手改容器环境变量。
 
 ---
 

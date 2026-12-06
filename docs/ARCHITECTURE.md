@@ -119,6 +119,13 @@ CREATE TABLE billing_records (
 - **`user_settings`**：`id`, `base_currency`, `monthly_budget`, `default_remind_days_json`, `custom_rates_json`, `created_at_ms`, `updated_at_ms`, `deleted_at_ms`
 - **`exchange_rates`**：`base_currency`, `target_currency`, `rate`, `fetched_at_ms`（服务端定时更新缓存，客户端离线兜底）
 
+### 3.4 服务端 Phase 2 & Phase 3 扩展表
+
+- **`notification_channels`**：`id`, `user_id`, `type` (`bark | webhook | smtp`), `name`, `enabled`, `config_json`, `monthly_summary_enabled`, `created_at_ms`, `updated_at_ms`
+- **`notification_logs`**：`id`, `user_id`, `channel_id`, `dedupe_key`, `title`, `status`, `error_msg`, `sent_at_ms`（`UNIQUE(user_id, channel_id, dedupe_key)` 防重复推送）
+- **`imap_configs`**：`user_id`, `enabled`, `host`, `port`, `username`, `password`, `use_tls`, `mailbox`, `scan_interval_minutes`, `lookback_days`, `sender_filters_json`, `last_scan_at_ms`, `last_error`, `updated_at_ms`
+- **`subscription_drafts`**：`id`, `user_id`, `source`, `message_uid`, `sender`, `subject`, `received_date`, `snippet`, `suggested_name`, `suggested_price`, `suggested_currency`, `suggested_cycle_unit`, `suggested_cycle_count`, `suggested_type`, `suggested_next_billing_date`, `confidence`, `status` (`pending | confirmed | dismissed`), `created_at_ms`, `updated_at_ms`（`UNIQUE(user_id, message_uid)`）
+
 ---
 
 ## 4. 服务端 REST API 契约（`server/`）
@@ -134,6 +141,23 @@ CREATE TABLE billing_records (
 | **同步** | `GET /api/v1/sync/pull?since=&limit=` | JWT | 拉取 `sync_version > since` 的全表增量变更 |
 | **汇率** | `GET /api/v1/rates` | 公开/JWT | 返回最新多币种汇率表 |
 | **日历** | `GET /ics/{ics_token}.ics` | Token | 输出标准 RFC 5545 日历流（含未来 12 个月扣费事件、试用期到期与 `VALARM` 提醒） |
+| **推送** | `GET / POST /api/v1/notifiers` | JWT | 列出 / 创建用户推送渠道（Bark / Webhook / SMTP） |
+| **推送** | `PUT / DELETE /api/v1/notifiers/{id}` | JWT | 更新 / 删除推送渠道（更新时密码留空则保留原密钥） |
+| **推送** | `POST /api/v1/notifiers/{id}/test` | JWT | 立即发送测试推送以验证连通性 |
+| **推送** | `POST /api/v1/notifiers/monthly-summary/send` | JWT | 立即向已启用月度汇总的渠道发送本月账单汇总 |
+| **邮箱** | `GET / PUT /api/v1/imap/config` | JWT | 读取 / 保存用户只读 IMAP 邮箱扫描配置（响应脱敏不返回明文密码） |
+| **邮箱** | `POST /api/v1/imap/scan` | JWT | 立即触发一次只读 `EXAMINE + BODY.PEEK` 扫描 |
+| **草稿** | `GET /api/v1/drafts?status=` | JWT | 查询待确认（`pending`）或历史订阅草稿 |
+| **草稿** | `POST /api/v1/drafts/{id}/confirm \| dismiss` | JWT | 确认入库或忽略指定草稿 |
+
+### 4.1 WebDAV 同步协议（无 Docker 跨端同步）
+
+- 客户端使用 Basic Auth 访问 `{serverUrl}/{remoteDir}/isubscribe_sync.json`；若目录不存在则逐级发送 `MKCOL` 创建。
+- 拉取远端 JSON 后按 `updated_at_ms` 执行 LWW 合并（含 `deleted_at_ms` 墓碑记录，避免删除复活），若本地存在新增、更晚更新或脏数据则通过 `PUT` 回写完整快照并清除本地 `is_dirty`。
+
+### 4.2 iOS 小组件 App Group 快照契约
+
+- Flutter 客户端通过 `WidgetSnapshotService` 计算当月剩余待扣费、月均总支出与最近 3 项待到期订阅，并通过 MethodChannel `com.isubscribe/widget` 写入 App Group `group.com.isubscribe.shared` 的 `UserDefaults`（键名 `widget_snapshot_json`），触发 `WidgetCenter.shared.reloadAllTimelines()`。
 
 ---
 

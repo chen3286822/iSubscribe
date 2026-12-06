@@ -4,7 +4,7 @@
 **本地优先、全端同步的个人订阅与扣费管理应用（支持纯离线使用 & 可选 NAS 自托管同步）**
 
 > [!NOTE]
-> **Phase 1（MVP 核心闭环）已完成实现！** 服务端（Go + SQLite）与全端客户端（Flutter `ios` / `windows` / `macos`）已全部就绪并配备单元测试，可立即部署到 NAS 或本地离线体验。
+> **Phase 1–3 全阶段功能均已完成实现！** 服务端（Go + SQLite：增量同步、Bark/Webhook/SMTP 推送、IMAP 只读账单扫描）与全端客户端（Flutter `ios` / `windows` / `macos`：纯离线默认、NAS & WebDAV 同步、iOS 桌面/锁屏小组件、AI 截图/文本识别、待确认草稿箱）均已配备单元测试与端到端测试。
 
 ---
 
@@ -45,11 +45,13 @@
 - **全渠道提醒与日历**
   - 客户端原生本地通知（iOS / Windows / macOS 离线可用）
   - NAS 服务端生成标准 RFC 5545 `.ics` 扣费日历订阅链接（iPhone / Mac / Outlook 原生订阅）
-  - Phase 2 将扩展 NAS 服务端定时推送：**Bark / Webhook（飞书/企微/Telegram/ntfy）/ SMTP 邮件**
+  - NAS 服务端统一定时推送：**Bark / 通用 Webhook（飞书/企业微信/Telegram/Discord/ntfy）/ SMTP 邮件**（扣费预警 + 每月 1 日月度账单汇总）
+  - iOS 原生桌面小组件与锁屏组件（展示本月剩余待扣费与近期到期订阅）
 - **高效录入与数据主权**
   - 内置 50+ 国内外高频订阅预设模板（iCloud+、ChatGPT、Claude、Cursor、Netflix、Spotify、88VIP、京东 Plus、哔哩哔哩、百度网盘等）
+  - 支持 **WebDAV 同步**（坚果云 / 群晖 WebDAV / Nextcloud），无 Docker 用户亦可跨端同步
   - 完整 JSON 无损备份恢复 & CSV 导入导出
-  - Phase 3 将支持 AI 截图/账单文本识别录入与 NAS IMAP 邮箱账单草稿扫描
+  - **AI 截图 / 账单文本识别录入**（支持 DeepSeek / OpenAI / Gemini / 本地 Ollama，未配置 API 时支持本地规则快速解析）与 **NAS IMAP 邮箱只读扫描草稿箱**
 - **隐私与安全**
   - 支持 Face ID / Touch ID / PIN 本地生物识别锁 + 首页金额一键隐私打码
   - 服务端支持多用户隔离，管理员可通过 `ALLOW_REGISTRATION=false` 一键锁死新注册为个人私用
@@ -67,18 +69,18 @@ flowchart TB
         SyncEngine["可插拔同步引擎 (SyncEngine)"]
         LocalOnly["LocalOnly 模式<br/>(默认纯离线)"]
         NasAdapter["SelfHosted 适配器<br/>(Delta Push/Pull + JWT)"]
-        WebDavStub["WebDAV 适配器<br/>(Phase 2)"]
+        WebDavAdapter["WebDAV 适配器<br/>(坚果云 / 群晖 / Nextcloud)"]
 
         UI --> Domain --> LocalDB
         LocalDB <--> SyncEngine
         SyncEngine --> LocalOnly
         SyncEngine --> NasAdapter
-        SyncEngine -.-> WebDavStub
+        SyncEngine --> WebDavAdapter
     end
 
     subgraph NAS["NAS Docker 服务端 (Go + SQLite, ~15MB RAM)"]
-        API["REST API (chi)<br/>Auth · Delta Sync · FX Rates · .ics 日历"]
-        Jobs["后台定时任务<br/>自动刷新汇率 · (Phase 2: Bark/Webhook/SMTP)"]
+        API["REST API (chi)<br/>Auth · Delta Sync · FX Rates · .ics · Notifiers · Drafts"]
+        Jobs["后台定时任务<br/>汇率刷新 · Bark/Webhook/SMTP 推送 · IMAP 只读扫描"]
         ServerDB[("服务端 SQLite (WAL)<br/>modernc.org/sqlite 纯 Go")]
 
         API <--> ServerDB
@@ -116,8 +118,8 @@ iSubscribe/
 | 阶段 | 核心交付内容 | 状态 |
 | :--- | :--- | :---: |
 | **Phase 1: MVP 核心闭环** | 完整 6 表数据模型、Go + SQLite 服务端（鉴权/增量同步/汇率/ICS/Docker）、Flutter 全端客户端（纯离线默认、NAS 同步、50+ 预设、财务引擎、本地通知、JSON/CSV 导入导出、深浅色与中英双语） | ✅ 已完成 |
-| **Phase 2: 全渠道推送与生态** | NAS 服务端推送引擎（Bark / Webhook / SMTP 邮件）、客户端 WebDAV 同步适配器、iOS 桌面小组件 | 📅 计划中 |
-| **Phase 3: 智能半自动录入** | AI 扣费截图/短信文本识别预填（OpenAI 兼容接口）、NAS IMAP 邮箱账单扫描与草稿箱确认 | 📅 计划中 |
+| **Phase 2: 全渠道推送与生态** | NAS 服务端推送引擎（Bark / Webhook / SMTP 邮件）、客户端 WebDAV 同步适配器、iOS 桌面与锁屏小组件 | ✅ 已完成 |
+| **Phase 3: 智能半自动录入** | AI 扣费截图/短信文本识别预填（OpenAI 兼容接口 + 本地规则解析）、NAS IMAP 邮箱只读账单扫描与草稿箱确认 | ✅ 已完成 |
 
 ---
 
