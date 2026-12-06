@@ -498,6 +498,49 @@ class AppLocalizationsZh extends AppLocalizations {
   String get actionSuccess => '操作成功';
 
   @override
+  String get renewalPriceLabel => '下次续费原价（首期特价时填写）';
+
+  @override
+  String get renewalPriceHint => '如黑五首年 99，下次恢复 199，则此处填 199';
+
+  @override
+  String get voucherAmountLabel => '每期代金券 / 抵扣金额（可选）';
+
+  @override
+  String get voucherAmountHint => '如每月有 300 元代金券抵扣续费，实付按减扣后计入';
+
+  @override
+  String voucherDeductedBadge(String amount) {
+    return '代金券抵扣 $amount';
+  }
+
+  @override
+  String nextRenewalPriceBadge(String amount) {
+    return '下次恢复原价 $amount';
+  }
+
+  @override
+  String get recordInitialPaymentLabel => '保存时同步记入首期已付历史流水';
+
+  @override
+  String get fetchIconTooltip => '从官网自动拉取产品图标';
+
+  @override
+  String get addPaymentMethod => '添加付款方式';
+
+  @override
+  String get paymentMethodTypeLabel => '付款方式类型';
+
+  @override
+  String get jumpToToday => '今天';
+
+  @override
+  String get selectYearMonth => '选择年月';
+
+  @override
+  String get autoRecalculate => '自动推算';
+
+  @override
   String itemsCount(int count) {
     return '$count 项';
   }

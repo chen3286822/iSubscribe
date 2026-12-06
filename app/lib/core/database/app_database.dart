@@ -39,7 +39,7 @@ class AppDatabase extends _$AppDatabase {
   static const Uuid _uuid = Uuid();
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -47,57 +47,19 @@ class AppDatabase extends _$AppDatabase {
           await m.createAll();
           await _seedInitialData();
         },
+        onUpgrade: (m, from, to) async {
+          if (from < 2) {
+            await m.addColumn(subscriptions, subscriptions.iconUrl);
+            await m.addColumn(subscriptions, subscriptions.renewalPrice);
+            await m.addColumn(subscriptions, subscriptions.voucherAmount);
+            await _seedCategoriesAndPayments(insertOnlyIfMissing: true);
+          }
+        },
       );
 
   Future<void> _seedInitialData() async {
     final now = DateTime.now().millisecondsSinceEpoch;
-
-    final defaultCategories = [
-      ('cat-entertainment', '影音娱乐', 'film', '#E50914', 1),
-      ('cat-ai', 'AI 与效率', 'sparkles', '#10A37F', 2),
-      ('cat-cloud', '云服务与存储', 'cloud', '#007AFF', 3),
-      ('cat-shopping', '电商与生活会员', 'bag', '#FF9500', 4),
-      ('cat-gaming', '游戏订阅', 'game', '#5856D6', 5),
-      ('cat-network', '网络与服务器', 'server', '#0EA5E9', 6),
-      ('cat-other', '其他', 'folder', '#8E8E93', 99),
-    ];
-
-    for (final cat in defaultCategories) {
-      await into(categories).insertOnConflictUpdate(
-        CategoriesCompanion.insert(
-          id: cat.$1,
-          name: cat.$2,
-          iconName: Value(cat.$3),
-          color: Value(cat.$4),
-          sortOrder: Value(cat.$5),
-          createdAtMs: now,
-          updatedAtMs: now,
-          isDirty: const Value(true),
-        ),
-      );
-    }
-
-    final defaultPayments = [
-      ('pm-alipay', '支付宝', 'alipay', '#1677FF'),
-      ('pm-wechat', '微信支付', 'wechat', '#07C160'),
-      ('pm-apple', 'Apple Pay', 'apple_pay', '#1D1D1F'),
-      ('pm-card', '信用卡 / Visa', 'card', '#5856D6'),
-      ('pm-other', '其他', 'other', '#8E8E93'),
-    ];
-
-    for (final pm in defaultPayments) {
-      await into(paymentMethods).insertOnConflictUpdate(
-        PaymentMethodsCompanion.insert(
-          id: pm.$1,
-          name: pm.$2,
-          type: Value(pm.$3),
-          color: Value(pm.$4),
-          createdAtMs: now,
-          updatedAtMs: now,
-          isDirty: const Value(true),
-        ),
-      );
-    }
+    await _seedCategoriesAndPayments(insertOnlyIfMissing: false);
 
     await into(userSettings).insertOnConflictUpdate(
       UserSettingsCompanion.insert(
@@ -118,6 +80,70 @@ class AppDatabase extends _$AppDatabase {
           rate: entry.value,
           fetchedAtMs: now,
         ),
+      );
+    }
+  }
+
+  Future<void> _seedCategoriesAndPayments({
+    required bool insertOnlyIfMissing,
+  }) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final mode = insertOnlyIfMissing
+        ? InsertMode.insertOrIgnore
+        : InsertMode.insertOrReplace;
+
+    final defaultCategories = [
+      ('cat-ai', 'AI 服务', 'sparkles', '#10A37F', 1),
+      ('cat-tools', '效率与工具', 'apps', '#5856D6', 2),
+      ('cat-security', '安全与隐私', 'lock', '#0572EC', 3),
+      ('cat-cloud', '云存储与网盘', 'cloud', '#007AFF', 4),
+      ('cat-entertainment', '视频与流媒体', 'film', '#E50914', 5),
+      ('cat-music-reading', '音乐与阅读', 'music', '#FA243C', 6),
+      ('cat-shopping', '电商与生活会员', 'bag', '#FF9500', 7),
+      ('cat-gaming', '游戏与加速', 'game', '#107C10', 8),
+      ('cat-network', '服务器与域名', 'server', '#0EA5E9', 9),
+      ('cat-telecom', '通讯与宽带', 'wifi', '#0284C7', 10),
+      ('cat-other', '其他', 'folder', '#8E8E93', 99),
+    ];
+
+    for (final cat in defaultCategories) {
+      await into(categories).insert(
+        CategoriesCompanion.insert(
+          id: cat.$1,
+          name: cat.$2,
+          iconName: Value(cat.$3),
+          color: Value(cat.$4),
+          sortOrder: Value(cat.$5),
+          createdAtMs: now,
+          updatedAtMs: now,
+          isDirty: const Value(true),
+        ),
+        mode: mode,
+      );
+    }
+
+    final defaultPayments = [
+      ('pm-alipay', '支付宝', 'alipay', '#1677FF'),
+      ('pm-wechat', '微信支付', 'wechat', '#07C160'),
+      ('pm-apple', 'Apple Pay', 'apple_pay', '#1D1D1F'),
+      ('pm-apple-balance', 'Apple 账户余额', 'apple_balance', '#5E5CE6'),
+      ('pm-card', '信用卡 / Visa', 'card', '#5856D6'),
+      ('pm-voucher', '代金券 / 抵扣券', 'voucher', '#FF9500'),
+      ('pm-other', '其他', 'other', '#8E8E93'),
+    ];
+
+    for (final pm in defaultPayments) {
+      await into(paymentMethods).insert(
+        PaymentMethodsCompanion.insert(
+          id: pm.$1,
+          name: pm.$2,
+          type: Value(pm.$3),
+          color: Value(pm.$4),
+          createdAtMs: now,
+          updatedAtMs: now,
+          isDirty: const Value(true),
+        ),
+        mode: mode,
       );
     }
   }
@@ -267,7 +293,43 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
-  /// Snapshots the payment into [billingRecords] and advances [nextBillingDate] when recurring.
+  /// Snapshots the initial purchase payment into [billingRecords] without advancing [nextBillingDate]
+  /// or clearing [renewalPrice] (used when creating a promo/intro subscription).
+  Future<void> recordInitialPayment(Subscription sub) async {
+    final converter = await buildCurrencyConverter();
+    final snap = toSubscriptionSnapshot(sub);
+    final draft = BillingCalculator.createBillingSnapshot(
+      snap,
+      converter,
+      billedDate: snap.startDate,
+      useRenewalPrice: false,
+    );
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final voucherNote = (sub.voucherAmount != null && sub.voucherAmount! > 0)
+        ? '代金券抵扣 ${sub.voucherAmount!.toStringAsFixed(2)} ${sub.currency}'
+        : null;
+
+    await into(billingRecords).insert(
+      BillingRecordsCompanion.insert(
+        id: _uuid.v4(),
+        subscriptionId: sub.id,
+        billedDate: formatDate(draft.billedDate),
+        amount: draft.amount,
+        myShareAmount: draft.myShareAmount,
+        currency: draft.currency,
+        rateToBase: Value(draft.rateToBase),
+        paymentMethodId: Value(draft.paymentMethodId),
+        status: const Value('paid'),
+        notes: Value(voucherNote),
+        createdAtMs: now,
+        updatedAtMs: now,
+        isDirty: const Value(true),
+      ),
+    );
+  }
+
+  /// Snapshots the renewal payment into [billingRecords], promotes [renewalPrice] if set,
+  /// and advances [nextBillingDate] when recurring.
   Future<void> recordPayment(Subscription sub, {DateTime? billedDate}) async {
     final converter = await buildCurrencyConverter();
     final snap = toSubscriptionSnapshot(sub);
@@ -275,8 +337,12 @@ class AppDatabase extends _$AppDatabase {
       snap,
       converter,
       billedDate: billedDate,
+      useRenewalPrice: true,
     );
     final now = DateTime.now().millisecondsSinceEpoch;
+    final voucherNote = (sub.voucherAmount != null && sub.voucherAmount! > 0)
+        ? '代金券抵扣 ${sub.voucherAmount!.toStringAsFixed(2)} ${sub.currency}'
+        : null;
 
     await transaction(() async {
       await into(billingRecords).insert(
@@ -290,6 +356,7 @@ class AppDatabase extends _$AppDatabase {
           rateToBase: Value(draft.rateToBase),
           paymentMethodId: Value(draft.paymentMethodId),
           status: const Value('paid'),
+          notes: Value(voucherNote),
           createdAtMs: now,
           updatedAtMs: now,
           isDirty: const Value(true),
@@ -305,6 +372,12 @@ class AppDatabase extends _$AppDatabase {
         );
         await (update(subscriptions)..where((t) => t.id.equals(sub.id))).write(
           SubscriptionsCompanion(
+            price: sub.renewalPrice != null
+                ? Value(sub.renewalPrice!)
+                : const Value.absent(),
+            renewalPrice: sub.renewalPrice != null
+                ? const Value(null)
+                : const Value.absent(),
             nextBillingDate: Value(formatDate(next)),
             subscriptionType: sub.subscriptionType == 'trial'
                 ? const Value('recurring')
@@ -497,6 +570,8 @@ class AppDatabase extends _$AppDatabase {
       renewalMode: sub.renewalMode,
       status: sub.status,
       price: sub.price,
+      renewalPrice: sub.renewalPrice,
+      voucherAmount: sub.voucherAmount,
       currency: sub.currency,
       billingCycleUnit: sub.billingCycleUnit,
       billingCycleCount: sub.billingCycleCount,
@@ -512,6 +587,8 @@ class AppDatabase extends _$AppDatabase {
       categoryId: sub.categoryId,
       paymentMethodId: sub.paymentMethodId,
       iconName: sub.iconName,
+      iconUrl: sub.iconUrl,
+      url: sub.url,
       brandColor: sub.brandColor,
     );
   }

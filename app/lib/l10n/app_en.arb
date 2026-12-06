@@ -189,6 +189,29 @@
   "unlockButton": "Unlock",
   "wrongPin": "Incorrect PIN, please try again",
   "actionSuccess": "Success",
+  "renewalPriceLabel": "Next Renewal Regular Price (Optional)",
+  "renewalPriceHint": "e.g. Black Friday $99 first year, $199 next renewal",
+  "voucherAmountLabel": "Per-Cycle Voucher / Credit Offset (Optional)",
+  "voucherAmountHint": "e.g. ¥300 monthly voucher offset; net out-of-pocket is tracked",
+  "voucherDeductedBadge": "Voucher -{amount}",
+  "@voucherDeductedBadge": {
+    "placeholders": {
+      "amount": { "type": "String" }
+    }
+  },
+  "nextRenewalPriceBadge": "Renews at {amount}",
+  "@nextRenewalPriceBadge": {
+    "placeholders": {
+      "amount": { "type": "String" }
+    }
+  },
+  "recordInitialPaymentLabel": "Also log initial payment in billing history",
+  "fetchIconTooltip": "Fetch product logo from official website",
+  "addPaymentMethod": "Add Payment Method",
+  "paymentMethodTypeLabel": "Payment Type",
+  "jumpToToday": "Today",
+  "selectYearMonth": "Select Year & Month",
+  "autoRecalculate": "Auto",
   "itemsCount": "{count} items",
   "@itemsCount": {
     "placeholders": {

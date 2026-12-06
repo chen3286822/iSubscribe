@@ -11,6 +11,8 @@ class SubscriptionSnapshot {
     required this.renewalMode,
     required this.status,
     required this.price,
+    this.renewalPrice,
+    this.voucherAmount,
     required this.currency,
     required this.billingCycleUnit,
     required this.billingCycleCount,
@@ -26,6 +28,8 @@ class SubscriptionSnapshot {
     this.categoryId,
     this.paymentMethodId,
     this.iconName = 'credit_card',
+    this.iconUrl,
+    this.url,
     this.brandColor = '#007AFF',
   });
 
@@ -35,6 +39,13 @@ class SubscriptionSnapshot {
   final String renewalMode; // auto | manual
   final String status; // active | paused | cancelled | expired
   final double price;
+
+  /// Optional next-renewal regular price when current period has an intro/promo price (e.g. Black Friday).
+  final double? renewalPrice;
+
+  /// Optional per-cycle voucher/credit deduction (e.g. monthly cloud credit).
+  final double? voucherAmount;
+
   final String currency;
   final String billingCycleUnit; // day | week | month | year | once
   final int billingCycleCount;
@@ -50,6 +61,8 @@ class SubscriptionSnapshot {
   final String? categoryId;
   final String? paymentMethodId;
   final String iconName;
+  final String? iconUrl;
+  final String? url;
   final String brandColor;
 }
 
@@ -89,24 +102,52 @@ class ProjectedRenewalEvent {
   final double amountInBase;
 }
 
-/// Pure Dart financial calculator: cycle normalization, AA split, buyout amortization,
-/// date advancement, and billing record snapshot builder.
+/// Pure Dart financial calculator: cycle normalization, AA split, voucher deduction,
+/// promo renewal price projection, buyout amortization, date advancement, and billing snapshots.
 class BillingCalculator {
   const BillingCalculator._();
 
   static const double daysPerMonth = 365.25 / 12.0;
 
-  /// Effective amount in original currency (either personal AA share or full bill).
+  static double _applyShareAndVoucher(
+    SubscriptionSnapshot sub,
+    double grossBill, {
+    required bool useMyShare,
+  }) {
+    if (!useMyShare) {
+      return grossBill;
+    }
+
+    double myGross;
+    if (!sub.isShared) {
+      myGross = grossBill;
+    } else if (sub.myShareAmount != null && grossBill == sub.price) {
+      myGross = sub.myShareAmount!;
+    } else {
+      final total = sub.totalSeats > 0 ? sub.totalSeats : 1;
+      final mine = sub.mySeats > 0 ? sub.mySeats : 1;
+      myGross = grossBill * (mine / total);
+    }
+
+    final voucher = sub.voucherAmount ?? 0.0;
+    if (voucher > 0) {
+      return math.max(0.0, myGross - voucher);
+    }
+    return myGross;
+  }
+
+  /// Current-period effective amount in original currency (after AA share and voucher deduction when [useMyShare] is true).
   static double effectiveAmount(SubscriptionSnapshot sub, {bool useMyShare = true}) {
-    if (!useMyShare || !sub.isShared) {
-      return sub.price;
-    }
-    if (sub.myShareAmount != null) {
-      return sub.myShareAmount!;
-    }
-    final total = sub.totalSeats > 0 ? sub.totalSeats : 1;
-    final mine = sub.mySeats > 0 ? sub.mySeats : 1;
-    return sub.price * (mine / total);
+    return _applyShareAndVoucher(sub, sub.price, useMyShare: useMyShare);
+  }
+
+  /// Next-renewal effective amount in original currency (uses [renewalPrice] if set, otherwise [price]).
+  static double effectiveRenewalAmount(
+    SubscriptionSnapshot sub, {
+    bool useMyShare = true,
+  }) {
+    final targetPrice = sub.renewalPrice ?? sub.price;
+    return _applyShareAndVoucher(sub, targetPrice, useMyShare: useMyShare);
   }
 
   /// Normalizes a subscription's recurring cost into a monthly equivalent in original currency.
@@ -155,7 +196,6 @@ class BillingCalculator {
   }
 
   /// Daily amortization for one-time buyout / multi-year fixed purchases.
-  /// Uses [endDate - startDate] if an end date is configured, otherwise [asOf - startDate].
   static double buyoutDailyAmortizationInBase(
     SubscriptionSnapshot sub,
     CurrencyConverter converter, {
@@ -220,7 +260,7 @@ class BillingCalculator {
       if (sub.trialEndDate != null) {
         final tDate = DateTime(sub.trialEndDate!.year, sub.trialEndDate!.month, sub.trialEndDate!.day);
         if (!tDate.isBefore(start) && !tDate.isAfter(end)) {
-          final amtOrig = effectiveAmount(sub, useMyShare: useMyShare);
+          final amtOrig = effectiveRenewalAmount(sub, useMyShare: useMyShare);
           events.add(
             ProjectedRenewalEvent(
               subscription: sub,
@@ -244,7 +284,7 @@ class BillingCalculator {
         sub.nextBillingDate!.month,
         sub.nextBillingDate!.day,
       );
-      final amtOrig = effectiveAmount(sub, useMyShare: useMyShare);
+      final amtOrig = effectiveRenewalAmount(sub, useMyShare: useMyShare);
       final amtBase = converter.convertToBase(amtOrig, sub.currency);
 
       for (var i = 0; i < 120 && !cursor.isAfter(end); i++) {
@@ -274,13 +314,19 @@ class BillingCalculator {
     SubscriptionSnapshot sub,
     CurrencyConverter converter, {
     DateTime? billedDate,
+    bool useRenewalPrice = true,
   }) {
     final date = billedDate ?? sub.nextBillingDate ?? DateTime.now();
+    final gross = useRenewalPrice ? (sub.renewalPrice ?? sub.price) : sub.price;
+    final myActual = useRenewalPrice
+        ? effectiveRenewalAmount(sub, useMyShare: true)
+        : effectiveAmount(sub, useMyShare: true);
+
     return BillingSnapshotDraft(
       subscriptionId: sub.id,
       billedDate: DateTime(date.year, date.month, date.day),
-      amount: sub.price,
-      myShareAmount: effectiveAmount(sub, useMyShare: true),
+      amount: gross,
+      myShareAmount: myActual,
       currency: sub.currency,
       rateToBase: converter.rateToBase(sub.currency),
       paymentMethodId: sub.paymentMethodId,

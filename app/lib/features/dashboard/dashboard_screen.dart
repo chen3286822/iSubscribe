@@ -235,6 +235,8 @@ class DashboardScreen extends ConsumerWidget {
                         leading: BrandSquircle(
                           iconName: event.subscription.iconName,
                           brandColorHex: event.subscription.brandColor,
+                          iconUrl: event.subscription.iconUrl,
+                          serviceUrl: event.subscription.url,
                         ),
                         title: Row(
                           children: [
@@ -272,7 +274,10 @@ class DashboardScreen extends ConsumerWidget {
                           ],
                         ),
                         subtitle: Text(
-                          '$dueLabel · ${event.subscription.renewalMode == 'auto' ? l10n.autoRenew : l10n.manualRenew}${event.subscription.isShared ? ' · AA' : ''}',
+                          '$dueLabel · ${event.subscription.renewalMode == 'auto' ? l10n.autoRenew : l10n.manualRenew}'
+                          '${event.subscription.isShared ? ' · AA' : ''}'
+                          '${(event.subscription.voucherAmount ?? 0) > 0 ? ' · ${l10n.voucherDeductedBadge('$origSym${event.subscription.voucherAmount!.toStringAsFixed(0)}')}' : ''}'
+                          '${event.subscription.renewalPrice != null ? ' · ${l10n.nextRenewalPriceBadge('$origSym${event.subscription.renewalPrice!.toStringAsFixed(0)}')}' : ''}',
                         ),
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,

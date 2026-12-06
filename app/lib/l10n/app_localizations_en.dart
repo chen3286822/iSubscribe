@@ -503,6 +503,53 @@ class AppLocalizationsEn extends AppLocalizations {
   String get actionSuccess => 'Success';
 
   @override
+  String get renewalPriceLabel => 'Next Renewal Regular Price (Optional)';
+
+  @override
+  String get renewalPriceHint =>
+      'e.g. Black Friday \$99 first year, \$199 next renewal';
+
+  @override
+  String get voucherAmountLabel =>
+      'Per-Cycle Voucher / Credit Offset (Optional)';
+
+  @override
+  String get voucherAmountHint =>
+      'e.g. ¥300 monthly voucher offset; net out-of-pocket is tracked';
+
+  @override
+  String voucherDeductedBadge(String amount) {
+    return 'Voucher -$amount';
+  }
+
+  @override
+  String nextRenewalPriceBadge(String amount) {
+    return 'Renews at $amount';
+  }
+
+  @override
+  String get recordInitialPaymentLabel =>
+      'Also log initial payment in billing history';
+
+  @override
+  String get fetchIconTooltip => 'Fetch product logo from official website';
+
+  @override
+  String get addPaymentMethod => 'Add Payment Method';
+
+  @override
+  String get paymentMethodTypeLabel => 'Payment Type';
+
+  @override
+  String get jumpToToday => 'Today';
+
+  @override
+  String get selectYearMonth => 'Select Year & Month';
+
+  @override
+  String get autoRecalculate => 'Auto';
+
+  @override
   String itemsCount(int count) {
     return '$count items';
   }

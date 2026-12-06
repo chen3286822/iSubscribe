@@ -167,5 +167,61 @@ void main() {
       expect(draft.rateToBase, closeTo(7.25, 0.001));
       expect(draft.billedDate, DateTime(2026, 12, 10));
     });
+
+    test('handles promo renewalPrice and voucherAmount offsets accurately', () {
+      // Google AI Pro Black Friday $99 first year -> $199 next renewal
+      final googleAi = SubscriptionSnapshot(
+        id: 'gai-1',
+        name: 'Google AI Pro',
+        subscriptionType: 'recurring',
+        renewalMode: 'auto',
+        status: 'active',
+        price: 99.0,
+        renewalPrice: 199.0,
+        currency: 'USD',
+        billingCycleUnit: 'year',
+        billingCycleCount: 1,
+        startDate: DateTime(2026, 11, 28),
+        nextBillingDate: DateTime(2027, 11, 28),
+      );
+      expect(BillingCalculator.effectiveAmount(googleAi), 99.0);
+      expect(BillingCalculator.effectiveRenewalAmount(googleAi), 199.0);
+      expect(
+        BillingCalculator.monthlyEquivalentOriginal(googleAi),
+        closeTo(99.0 / 12.0, 0.001),
+      );
+
+      final projected = BillingCalculator.projectEventsInRange(
+        [googleAi],
+        converter,
+        from: DateTime(2027, 11, 1),
+        to: DateTime(2027, 12, 1),
+      );
+      expect(projected.length, 1);
+      expect(projected.first.amountInOriginal, 199.0);
+
+      // Tencent Cloud ¥280/month with ¥300 monthly voucher => net ¥0.00 cash cost
+      final tencent = SubscriptionSnapshot(
+        id: 'tc-1',
+        name: '腾讯云 CVM',
+        subscriptionType: 'recurring',
+        renewalMode: 'manual',
+        status: 'active',
+        price: 280.0,
+        voucherAmount: 300.0,
+        currency: 'CNY',
+        billingCycleUnit: 'month',
+        billingCycleCount: 1,
+        startDate: DateTime(2026, 12, 1),
+        nextBillingDate: DateTime(2027, 1, 1),
+      );
+      expect(BillingCalculator.effectiveAmount(tencent, useMyShare: true), 0.0);
+      expect(BillingCalculator.effectiveAmount(tencent, useMyShare: false), 280.0);
+      expect(BillingCalculator.monthlyEquivalentInBase(tencent, converter), 0.0);
+
+      // Currency localized labels
+      expect(CurrencyConverter.labelFor('USD', 'zh'), 'USD - 美元');
+      expect(CurrencyConverter.labelFor('CNY', 'en'), 'CNY - Chinese Yuan');
+    });
   });
 }

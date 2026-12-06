@@ -10,6 +10,7 @@ import '../../core/providers/app_providers.dart';
 import '../../core/security/app_lock_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/brand_icon_helper.dart';
+import '../../core/widgets/apple_date_picker.dart';
 import '../../l10n/app_localizations.dart';
 
 class CalendarScreen extends ConsumerStatefulWidget {
@@ -82,6 +83,53 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                   formatButtonVisible: false,
                   titleCentered: true,
                 ),
+                calendarBuilders: CalendarBuilders(
+                  headerTitleBuilder: (ctx, day) {
+                    final isZh = Localizations.localeOf(ctx)
+                        .languageCode
+                        .startsWith('zh');
+                    final title = isZh
+                        ? '${day.year}年${day.month}月'
+                        : '${day.year}-${day.month.toString().padLeft(2, '0')}';
+                    return Center(
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () async {
+                          final picked = await showYearMonthPicker(
+                            ctx,
+                            initialDate: _focusedDay,
+                          );
+                          if (picked != null) {
+                            setState(() {
+                              _focusedDay = picked;
+                              _selectedDay = picked;
+                            });
+                          }
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                title,
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              const Icon(Icons.arrow_drop_down, size: 20),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
                 calendarStyle: CalendarStyle(
                   selectedDecoration: const BoxDecoration(
                     color: AppTheme.appleBlue,
@@ -145,6 +193,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                     leading: BrandSquircle(
                       iconName: e.subscription.iconName,
                       brandColorHex: e.subscription.brandColor,
+                      iconUrl: e.subscription.iconUrl,
+                      serviceUrl: e.subscription.url,
                     ),
                     title: Text(
                       e.subscription.name,

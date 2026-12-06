@@ -152,7 +152,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     underline: const SizedBox.shrink(),
                     items: CurrencyConverter.defaultFallbackUsdRates.keys
                         .map(
-                          (c) => DropdownMenuItem(value: c, child: Text(c)),
+                          (c) => DropdownMenuItem(
+                            value: c,
+                            child: Text(
+                              CurrencyConverter.labelFor(
+                                c,
+                                locale.languageCode,
+                              ),
+                            ),
+                          ),
                         )
                         .toList(),
                     onChanged: (v) {
@@ -666,99 +674,196 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     AppLocalizations l10n,
   ) async {
     final nameCtrl = TextEditingController();
+    final pmNameCtrl = TextEditingController();
+    var pmType = 'apple_balance';
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      builder: (ctx) => Consumer(
-        builder: (ctx, sheetRef, _) {
-          final cats = sheetRef.watch(categoriesStreamProvider).asData?.value ?? [];
-          final methods =
-              sheetRef.watch(paymentMethodsStreamProvider).asData?.value ?? [];
-          return DraggableScrollableSheet(
-            expand: false,
-            initialChildSize: 0.72,
-            builder: (_, scrollCtrl) => ListView(
-              controller: scrollCtrl,
-              padding: const EdgeInsets.all(16),
-              children: [
-                Text(
-                  l10n.categoriesAndPayments,
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleMedium
-                      ?.copyWith(fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: nameCtrl,
-                        decoration: InputDecoration(labelText: l10n.nameLabel),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) => Consumer(
+          builder: (ctx, sheetRef, _) {
+            final cats =
+                sheetRef.watch(categoriesStreamProvider).asData?.value ?? [];
+            final methods =
+                sheetRef.watch(paymentMethodsStreamProvider).asData?.value ??
+                    [];
+            return DraggableScrollableSheet(
+              expand: false,
+              initialChildSize: 0.78,
+              builder: (_, scrollCtrl) => ListView(
+                controller: scrollCtrl,
+                padding: const EdgeInsets.all(16),
+                children: [
+                  Text(
+                    l10n.categoriesAndPayments,
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: nameCtrl,
+                          decoration:
+                              InputDecoration(labelText: l10n.categoryLabel),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton(
+                        onPressed: () async {
+                          final name = nameCtrl.text.trim();
+                          if (name.isEmpty) return;
+                          final now = DateTime.now().millisecondsSinceEpoch;
+                          await sheetRef.read(appDatabaseProvider).upsertCategory(
+                                CategoriesCompanion.insert(
+                                  id: const Uuid().v4(),
+                                  name: name,
+                                  createdAtMs: now,
+                                  updatedAtMs: now,
+                                  isDirty: const Value(true),
+                                ),
+                              );
+                          nameCtrl.clear();
+                          sheetRef
+                              .read(syncControllerProvider.notifier)
+                              .scheduleSyncAfterMutation();
+                        },
+                        child: Text('+ ${l10n.categoryLabel}'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  ...cats.map(
+                    (c) => ListTile(
+                      dense: true,
+                      title: Text(c.name),
+                      trailing: IconButton(
+                        icon: const Icon(CupertinoIcons.trash, size: 18),
+                        onPressed: () async {
+                          await sheetRef
+                              .read(appDatabaseProvider)
+                              .softDeleteCategory(c.id);
+                          sheetRef
+                              .read(syncControllerProvider.notifier)
+                              .scheduleSyncAfterMutation();
+                        },
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    FilledButton(
-                      onPressed: () async {
-                        final name = nameCtrl.text.trim();
-                        if (name.isEmpty) return;
-                        final now = DateTime.now().millisecondsSinceEpoch;
-                        await sheetRef.read(appDatabaseProvider).upsertCategory(
-                              CategoriesCompanion.insert(
-                                id: const Uuid().v4(),
-                                name: name,
-                                createdAtMs: now,
-                                updatedAtMs: now,
-                                isDirty: const Value(true),
-                              ),
-                            );
-                        nameCtrl.clear();
-                        sheetRef
-                            .read(syncControllerProvider.notifier)
-                            .scheduleSyncAfterMutation();
-                      },
-                      child: Text('+ ${l10n.categoryLabel}'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                ...cats.map(
-                  (c) => ListTile(
-                    title: Text(c.name),
-                    trailing: IconButton(
-                      icon: const Icon(CupertinoIcons.trash, size: 18),
-                      onPressed: () async {
-                        await sheetRef
-                            .read(appDatabaseProvider)
-                            .softDeleteCategory(c.id);
-                        sheetRef
-                            .read(syncControllerProvider.notifier)
-                            .scheduleSyncAfterMutation();
-                      },
+                  ),
+                  const Divider(height: 24),
+                  Row(
+                    children: [
+                      Expanded(
+                        flex: 3,
+                        child: TextField(
+                          controller: pmNameCtrl,
+                          decoration: InputDecoration(
+                            labelText: l10n.paymentMethodLabel,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        flex: 2,
+                        child: DropdownButtonFormField<String>(
+                          isExpanded: true,
+                          initialValue: pmType,
+                          decoration: InputDecoration(
+                            labelText: l10n.paymentMethodTypeLabel,
+                          ),
+                          items: const [
+                            DropdownMenuItem(
+                              value: 'apple_balance',
+                              child: Text('Apple 余额'),
+                            ),
+                            DropdownMenuItem(
+                              value: 'voucher',
+                              child: Text('代金券'),
+                            ),
+                            DropdownMenuItem(
+                              value: 'alipay',
+                              child: Text('支付宝'),
+                            ),
+                            DropdownMenuItem(
+                              value: 'wechat',
+                              child: Text('微信'),
+                            ),
+                            DropdownMenuItem(
+                              value: 'apple_pay',
+                              child: Text('Apple Pay'),
+                            ),
+                            DropdownMenuItem(
+                              value: 'card',
+                              child: Text('银行卡'),
+                            ),
+                            DropdownMenuItem(
+                              value: 'paypal',
+                              child: Text('PayPal'),
+                            ),
+                            DropdownMenuItem(
+                              value: 'other',
+                              child: Text('其他'),
+                            ),
+                          ],
+                          onChanged: (v) {
+                            if (v != null) setSheetState(() => pmType = v);
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton(
+                        onPressed: () async {
+                          final name = pmNameCtrl.text.trim();
+                          if (name.isEmpty) return;
+                          final now = DateTime.now().millisecondsSinceEpoch;
+                          await sheetRef
+                              .read(appDatabaseProvider)
+                              .upsertPaymentMethod(
+                                PaymentMethodsCompanion.insert(
+                                  id: const Uuid().v4(),
+                                  name: name,
+                                  type: Value(pmType),
+                                  createdAtMs: now,
+                                  updatedAtMs: now,
+                                  isDirty: const Value(true),
+                                ),
+                              );
+                          pmNameCtrl.clear();
+                          sheetRef
+                              .read(syncControllerProvider.notifier)
+                              .scheduleSyncAfterMutation();
+                        },
+                        child: Text('+ ${l10n.addPaymentMethod}'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  ...methods.map(
+                    (m) => ListTile(
+                      dense: true,
+                      title: Text(m.name),
+                      subtitle: Text(m.type),
+                      trailing: IconButton(
+                        icon: const Icon(CupertinoIcons.trash, size: 18),
+                        onPressed: () async {
+                          await sheetRef
+                              .read(appDatabaseProvider)
+                              .softDeletePaymentMethod(m.id);
+                          sheetRef
+                              .read(syncControllerProvider.notifier)
+                              .scheduleSyncAfterMutation();
+                        },
+                      ),
                     ),
                   ),
-                ),
-                const Divider(),
-                ...methods.map(
-                  (m) => ListTile(
-                    title: Text(m.name),
-                    trailing: IconButton(
-                      icon: const Icon(CupertinoIcons.trash, size: 18),
-                      onPressed: () async {
-                        await sheetRef
-                            .read(appDatabaseProvider)
-                            .softDeletePaymentMethod(m.id);
-                        sheetRef
-                            .read(syncControllerProvider.notifier)
-                            .scheduleSyncAfterMutation();
-                      },
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
+                ],
+              ),
+            );
+          },
+        ),
       ),
     );
   }

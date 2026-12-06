@@ -189,6 +189,29 @@
   "unlockButton": "解锁",
   "wrongPin": "PIN 码错误，请重试",
   "actionSuccess": "操作成功",
+  "renewalPriceLabel": "下次续费原价（首期特价时填写）",
+  "renewalPriceHint": "如黑五首年 99，下次恢复 199，则此处填 199",
+  "voucherAmountLabel": "每期代金券 / 抵扣金额（可选）",
+  "voucherAmountHint": "如每月有 300 元代金券抵扣续费，实付按减扣后计入",
+  "voucherDeductedBadge": "代金券抵扣 {amount}",
+  "@voucherDeductedBadge": {
+    "placeholders": {
+      "amount": { "type": "String" }
+    }
+  },
+  "nextRenewalPriceBadge": "下次恢复原价 {amount}",
+  "@nextRenewalPriceBadge": {
+    "placeholders": {
+      "amount": { "type": "String" }
+    }
+  },
+  "recordInitialPaymentLabel": "保存时同步记入首期已付历史流水",
+  "fetchIconTooltip": "从官网自动拉取产品图标",
+  "addPaymentMethod": "添加付款方式",
+  "paymentMethodTypeLabel": "付款方式类型",
+  "jumpToToday": "今天",
+  "selectYearMonth": "选择年月",
+  "autoRecalculate": "自动推算",
   "itemsCount": "{count} 项",
   "@itemsCount": {
     "placeholders": {

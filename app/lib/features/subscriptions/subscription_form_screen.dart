@@ -8,11 +8,15 @@ import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../core/database/app_database.dart';
+import '../../core/domain/billing_calculator.dart';
 import '../../core/domain/currency_converter.dart';
 import '../../core/notifications/notification_service.dart';
 import '../../core/presets/preset_repository.dart';
 import '../../core/providers/app_providers.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/theme/brand_icon_cache.dart';
 import '../../core/theme/brand_icon_helper.dart';
+import '../../core/widgets/apple_date_picker.dart';
 import '../../l10n/app_localizations.dart';
 import '../../sync/sync_controller.dart';
 
@@ -31,6 +35,8 @@ class _SubscriptionFormScreenState
   final _formKey = GlobalKey<FormState>();
   final _nameCtrl = TextEditingController();
   final _priceCtrl = TextEditingController(text: '0');
+  final _renewalPriceCtrl = TextEditingController();
+  final _voucherAmountCtrl = TextEditingController();
   final _cycleCountCtrl = TextEditingController(text: '1');
   final _totalSeatsCtrl = TextEditingController(text: '4');
   final _mySeatsCtrl = TextEditingController(text: '1');
@@ -39,6 +45,7 @@ class _SubscriptionFormScreenState
   final _notesCtrl = TextEditingController();
 
   String _iconName = 'credit_card';
+  String? _iconUrl;
   String _brandColor = '#007AFF';
   String? _providerKey;
   String _subscriptionType = 'recurring';
@@ -46,9 +53,11 @@ class _SubscriptionFormScreenState
   String _currency = 'CNY';
   String _cycleUnit = 'month';
   DateTime _startDate = DateTime.now();
-  DateTime? _nextBillingDate = DateTime.now().add(const Duration(days: 30));
+  late DateTime? _nextBillingDate;
   DateTime? _endDate;
   DateTime? _trialEndDate;
+  bool _nextBillingManuallyEdited = false;
+  bool _recordInitialPayment = false;
   bool _isShared = false;
   String? _categoryId;
   String? _paymentMethodId;
@@ -63,11 +72,33 @@ class _SubscriptionFormScreenState
   @override
   void initState() {
     super.initState();
+    _nextBillingDate = BillingCalculator.advanceBillingDate(
+      _startDate,
+      _cycleUnit,
+      1,
+    );
+    _cycleCountCtrl.addListener(_recomputeNextBillingIfAuto);
     PresetRepository.loadAll().then((list) {
       if (mounted) setState(() => _presets = list);
     });
     if (widget.subscriptionId != null) {
+      _nextBillingManuallyEdited = true;
       _loadExisting();
+    }
+  }
+
+  void _recomputeNextBillingIfAuto() {
+    if (_nextBillingManuallyEdited || _subscriptionType == 'one_time') return;
+    final count = int.tryParse(_cycleCountCtrl.text.trim()) ?? 1;
+    final computed = BillingCalculator.advanceBillingDate(
+      _startDate,
+      _cycleUnit,
+      count > 0 ? count : 1,
+    );
+    if (mounted) {
+      setState(() => _nextBillingDate = computed);
+    } else {
+      _nextBillingDate = computed;
     }
   }
 
@@ -80,6 +111,8 @@ class _SubscriptionFormScreenState
       _existingCreatedMs = sub.createdAtMs;
       _nameCtrl.text = sub.name;
       _priceCtrl.text = sub.price.toString();
+      _renewalPriceCtrl.text = sub.renewalPrice?.toString() ?? '';
+      _voucherAmountCtrl.text = sub.voucherAmount?.toString() ?? '';
       _cycleCountCtrl.text = sub.billingCycleCount.toString();
       _totalSeatsCtrl.text = sub.totalSeats.toString();
       _mySeatsCtrl.text = sub.mySeats.toString();
@@ -87,6 +120,7 @@ class _SubscriptionFormScreenState
       _urlCtrl.text = sub.url ?? '';
       _notesCtrl.text = sub.notes ?? '';
       _iconName = sub.iconName;
+      _iconUrl = sub.iconUrl;
       _brandColor = sub.brandColor;
       _providerKey = sub.providerKey;
       _subscriptionType = sub.subscriptionType;
@@ -118,8 +152,11 @@ class _SubscriptionFormScreenState
 
   @override
   void dispose() {
+    _cycleCountCtrl.removeListener(_recomputeNextBillingIfAuto);
     _nameCtrl.dispose();
     _priceCtrl.dispose();
+    _renewalPriceCtrl.dispose();
+    _voucherAmountCtrl.dispose();
     _cycleCountCtrl.dispose();
     _totalSeatsCtrl.dispose();
     _mySeatsCtrl.dispose();
@@ -140,16 +177,20 @@ class _SubscriptionFormScreenState
       _cycleUnit = preset.unit;
       _cycleCountCtrl.text = preset.count.toString();
       _urlCtrl.text = preset.url;
-      final matchedCat = cats.where((c) => c.id == 'cat-${preset.category}').firstOrNull;
+      _iconUrl = BrandIconCache.defaultIconUrlForServiceUrl(preset.url);
+      final matchedCat =
+          cats.where((c) => c.id == 'cat-${preset.category}').firstOrNull;
       if (matchedCat != null) {
         _categoryId = matchedCat.id;
       }
     });
+    _recomputeNextBillingIfAuto();
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final langCode = Localizations.localeOf(context).languageCode;
     final cats = ref.watch(categoriesStreamProvider).asData?.value ?? [];
     final methods = ref.watch(paymentMethodsStreamProvider).asData?.value ?? [];
 
@@ -195,10 +236,10 @@ class _SubscriptionFormScreenState
                       ],
                     ),
                     SizedBox(
-                      height: 86,
+                      height: 88,
                       child: ListView.separated(
                         scrollDirection: Axis.horizontal,
-                        itemCount: _presets.take(14).length,
+                        itemCount: _presets.take(16).length,
                         separatorBuilder: (_, _) => const SizedBox(width: 10),
                         itemBuilder: (ctx, i) {
                           final p = _presets[i];
@@ -206,12 +247,13 @@ class _SubscriptionFormScreenState
                             borderRadius: BorderRadius.circular(14),
                             onTap: () => _applyPreset(p, cats),
                             child: SizedBox(
-                              width: 72,
+                              width: 74,
                               child: Column(
                                 children: [
                                   BrandSquircle(
                                     iconName: p.icon,
                                     brandColorHex: p.color,
+                                    serviceUrl: p.url,
                                     size: 48,
                                   ),
                                   const SizedBox(height: 6),
@@ -241,6 +283,8 @@ class _SubscriptionFormScreenState
                               BrandSquircle(
                                 iconName: _iconName,
                                 brandColorHex: _brandColor,
+                                iconUrl: _iconUrl,
+                                serviceUrl: _urlCtrl.text,
                                 size: 48,
                               ),
                               const SizedBox(width: 12),
@@ -274,14 +318,17 @@ class _SubscriptionFormScreenState
                               ),
                             ],
                             selected: {_subscriptionType},
-                            onSelectionChanged: (val) => setState(() {
-                              _subscriptionType = val.first;
-                              if (_subscriptionType == 'one_time') {
-                                _cycleUnit = 'once';
-                              } else if (_cycleUnit == 'once') {
-                                _cycleUnit = 'month';
-                              }
-                            }),
+                            onSelectionChanged: (val) {
+                              setState(() {
+                                _subscriptionType = val.first;
+                                if (_subscriptionType == 'one_time') {
+                                  _cycleUnit = 'once';
+                                } else if (_cycleUnit == 'once') {
+                                  _cycleUnit = 'month';
+                                }
+                              });
+                              _recomputeNextBillingIfAuto();
+                            },
                           ),
                           const SizedBox(height: 14),
                           Row(
@@ -300,7 +347,9 @@ class _SubscriptionFormScreenState
                               ),
                               const SizedBox(width: 10),
                               Expanded(
+                                flex: 2,
                                 child: DropdownButtonFormField<String>(
+                                  isExpanded: true,
                                   initialValue: CurrencyConverter
                                           .defaultFallbackUsdRates
                                           .containsKey(_currency)
@@ -314,7 +363,13 @@ class _SubscriptionFormScreenState
                                       .map(
                                         (c) => DropdownMenuItem(
                                           value: c,
-                                          child: Text(c),
+                                          child: Text(
+                                            CurrencyConverter.labelFor(
+                                              c,
+                                              langCode,
+                                            ),
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
                                         ),
                                       )
                                       .toList(),
@@ -325,6 +380,30 @@ class _SubscriptionFormScreenState
                             ],
                           ),
                           if (_subscriptionType != 'one_time') ...[
+                            const SizedBox(height: 12),
+                            TextFormField(
+                              controller: _renewalPriceCtrl,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                decimal: true,
+                              ),
+                              decoration: InputDecoration(
+                                labelText: l10n.renewalPriceLabel,
+                                hintText: l10n.renewalPriceHint,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            TextFormField(
+                              controller: _voucherAmountCtrl,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                decimal: true,
+                              ),
+                              decoration: InputDecoration(
+                                labelText: l10n.voucherAmountLabel,
+                                hintText: l10n.voucherAmountHint,
+                              ),
+                            ),
                             const SizedBox(height: 14),
                             Row(
                               children: [
@@ -363,8 +442,10 @@ class _SubscriptionFormScreenState
                                         child: Text(l10n.unitYear),
                                       ),
                                     ],
-                                    onChanged: (v) =>
-                                        setState(() => _cycleUnit = v ?? 'month'),
+                                    onChanged: (v) {
+                                      setState(() => _cycleUnit = v ?? 'month');
+                                      _recomputeNextBillingIfAuto();
+                                    },
                                   ),
                                 ),
                               ],
@@ -386,6 +467,18 @@ class _SubscriptionFormScreenState
                                   setState(() => _renewalMode = v.first),
                             ),
                           ],
+                          if (widget.subscriptionId == null) ...[
+                            const SizedBox(height: 8),
+                            CheckboxListTile(
+                              contentPadding: EdgeInsets.zero,
+                              controlAffinity: ListTileControlAffinity.leading,
+                              title: Text(l10n.recordInitialPaymentLabel),
+                              value: _recordInitialPayment,
+                              onChanged: (v) => setState(
+                                () => _recordInitialPayment = v ?? false,
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -401,14 +494,28 @@ class _SubscriptionFormScreenState
                           _DatePickerRow(
                             label: l10n.startDateLabel,
                             date: _startDate,
-                            onPick: (d) => setState(() => _startDate = d),
+                            onPick: (d) {
+                              setState(() => _startDate = d);
+                              _recomputeNextBillingIfAuto();
+                            },
                           ),
                           if (_subscriptionType != 'one_time')
                             _DatePickerRow(
                               label: l10n.nextBillingDateLabel,
                               date: _nextBillingDate,
-                              onPick: (d) =>
-                                  setState(() => _nextBillingDate = d),
+                              trailingAction: _nextBillingManuallyEdited
+                                  ? TextButton(
+                                      onPressed: () {
+                                        _nextBillingManuallyEdited = false;
+                                        _recomputeNextBillingIfAuto();
+                                      },
+                                      child: Text(l10n.autoRecalculate),
+                                    )
+                                  : null,
+                              onPick: (d) => setState(() {
+                                _nextBillingManuallyEdited = true;
+                                _nextBillingDate = d;
+                              }),
                             ),
                           if (_subscriptionType == 'trial')
                             _DatePickerRow(
@@ -493,9 +600,11 @@ class _SubscriptionFormScreenState
                                         setState(() => _members.removeAt(i)),
                                   ),
                                 ActionChip(
-                                  avatar: const Icon(CupertinoIcons.add, size: 16),
+                                  avatar:
+                                      const Icon(CupertinoIcons.add, size: 16),
                                   label: Text(l10n.addMember),
-                                  onPressed: () => _addMemberDialog(context, l10n),
+                                  onPressed: () =>
+                                      _addMemberDialog(context, l10n),
                                 ),
                               ],
                             ),
@@ -595,9 +704,36 @@ class _SubscriptionFormScreenState
                             ),
                           ],
                           const SizedBox(height: 12),
-                          TextFormField(
-                            controller: _urlCtrl,
-                            decoration: InputDecoration(labelText: l10n.urlLabel),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: TextFormField(
+                                  controller: _urlCtrl,
+                                  decoration:
+                                      InputDecoration(labelText: l10n.urlLabel),
+                                  onChanged: (_) => setState(() {}),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              IconButton.filledTonal(
+                                tooltip: l10n.fetchIconTooltip,
+                                icon: const Icon(CupertinoIcons.cloud_download),
+                                onPressed: () async {
+                                  final autoIcon =
+                                      BrandIconCache.defaultIconUrlForServiceUrl(
+                                    _urlCtrl.text,
+                                  );
+                                  if (autoIcon == null) return;
+                                  setState(() => _iconUrl = autoIcon);
+                                  await BrandIconCache.instance.resolveIcon(
+                                    iconUrl: autoIcon,
+                                    serviceUrl: _urlCtrl.text,
+                                    forceRefresh: true,
+                                  );
+                                  if (mounted) setState(() {});
+                                },
+                              ),
+                            ],
                           ),
                           const SizedBox(height: 12),
                           TextFormField(
@@ -672,6 +808,7 @@ class _SubscriptionFormScreenState
                             BrandSquircle(
                               iconName: p.icon,
                               brandColorHex: p.color,
+                              serviceUrl: p.url,
                               size: 52,
                             ),
                             const SizedBox(height: 6),
@@ -752,10 +889,17 @@ class _SubscriptionFormScreenState
     final id = widget.subscriptionId ?? const Uuid().v4();
 
     final price = double.tryParse(_priceCtrl.text.trim()) ?? 0.0;
+    final renewalPrice = double.tryParse(_renewalPriceCtrl.text.trim());
+    final voucherAmount = double.tryParse(_voucherAmountCtrl.text.trim());
     final count = int.tryParse(_cycleCountCtrl.text.trim()) ?? 1;
     final totalSeats = int.tryParse(_totalSeatsCtrl.text.trim()) ?? 1;
     final mySeats = int.tryParse(_mySeatsCtrl.text.trim()) ?? 1;
     final myShare = double.tryParse(_myShareCtrl.text.trim());
+    final cleanUrl = _urlCtrl.text.trim();
+    final effectiveIconUrl = _iconUrl ??
+        BrandIconCache.defaultIconUrlForServiceUrl(
+          cleanUrl.isEmpty ? null : cleanUrl,
+        );
 
     await db.upsertSubscription(
       SubscriptionsCompanion(
@@ -763,11 +907,18 @@ class _SubscriptionFormScreenState
         name: Value(_nameCtrl.text.trim()),
         providerKey: Value(_providerKey),
         iconName: Value(_iconName),
+        iconUrl: Value(effectiveIconUrl),
         brandColor: Value(_brandColor),
         subscriptionType: Value(_subscriptionType),
         renewalMode: Value(_renewalMode),
         status: const Value('active'),
         price: Value(price),
+        renewalPrice: Value(
+          _subscriptionType == 'one_time' ? null : renewalPrice,
+        ),
+        voucherAmount: Value(
+          _subscriptionType == 'one_time' ? null : voucherAmount,
+        ),
         currency: Value(_currency),
         billingCycleUnit: Value(_cycleUnit),
         billingCycleCount: Value(count > 0 ? count : 1),
@@ -791,9 +942,10 @@ class _SubscriptionFormScreenState
             Value(_members.isEmpty ? null : jsonEncode(_members)),
         categoryId: Value(_categoryId),
         paymentMethodId: Value(_paymentMethodId),
-        remindDaysBefore: Value(jsonEncode(_remindDays.isEmpty ? [1, 3] : _remindDays)),
+        remindDaysBefore:
+            Value(jsonEncode(_remindDays.isEmpty ? [1, 3] : _remindDays)),
         notifyEnabled: Value(_notifyEnabled),
-        url: Value(_urlCtrl.text.trim().isEmpty ? null : _urlCtrl.text.trim()),
+        url: Value(cleanUrl.isEmpty ? null : cleanUrl),
         notes:
             Value(_notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim()),
         createdAtMs: Value(_existingCreatedMs ?? now),
@@ -801,6 +953,15 @@ class _SubscriptionFormScreenState
         isDirty: const Value(true),
       ),
     );
+
+    if (widget.subscriptionId == null && _recordInitialPayment) {
+      final created = (await db.getAllNonDeletedSubscriptions())
+          .where((e) => e.id == id)
+          .firstOrNull;
+      if (created != null) {
+        await db.recordInitialPayment(created);
+      }
+    }
 
     final allSubs = await db.getAllNonDeletedSubscriptions();
     await NotificationService.instance.rescheduleAll(allSubs);
@@ -818,6 +979,7 @@ class _DatePickerRow extends StatelessWidget {
     required this.onPick,
     this.allowClear = false,
     this.onClear,
+    this.trailingAction,
   });
 
   final String label;
@@ -825,6 +987,7 @@ class _DatePickerRow extends StatelessWidget {
   final ValueChanged<DateTime> onPick;
   final bool allowClear;
   final VoidCallback? onClear;
+  final Widget? trailingAction;
 
   @override
   Widget build(BuildContext context) {
@@ -835,7 +998,14 @@ class _DatePickerRow extends StatelessWidget {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(text, style: const TextStyle(fontWeight: FontWeight.w600)),
+          if (trailingAction != null) trailingAction!,
+          Text(
+            text,
+            style: const TextStyle(
+              fontWeight: FontWeight.w600,
+              color: AppTheme.appleBlue,
+            ),
+          ),
           if (allowClear && date != null && onClear != null)
             IconButton(
               icon: const Icon(CupertinoIcons.xmark_circle, size: 18),
@@ -845,11 +1015,9 @@ class _DatePickerRow extends StatelessWidget {
         ],
       ),
       onTap: () async {
-        final picked = await showDatePicker(
-          context: context,
+        final picked = await showAppleDatePicker(
+          context,
           initialDate: date ?? DateTime.now(),
-          firstDate: DateTime(2015),
-          lastDate: DateTime(2040),
         );
         if (picked != null) onPick(picked);
       },

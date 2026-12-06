@@ -1,7 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
-import '../theme/app_theme.dart';
+import 'app_theme.dart';
+import 'brand_icon_cache.dart';
 
 IconData iconForName(String name) {
   switch (name) {
@@ -56,29 +59,106 @@ IconData iconForName(String name) {
   }
 }
 
-class BrandSquircle extends StatelessWidget {
+class BrandSquircle extends StatefulWidget {
   const BrandSquircle({
     super.key,
     required this.iconName,
     required this.brandColorHex,
+    this.iconUrl,
+    this.serviceUrl,
     this.size = 44,
     this.iconSize,
   });
 
   final String iconName;
   final String brandColorHex;
+  final String? iconUrl;
+  final String? serviceUrl;
   final double size;
   final double? iconSize;
 
   @override
+  State<BrandSquircle> createState() => _BrandSquircleState();
+}
+
+class _BrandSquircleState extends State<BrandSquircle> {
+  Uint8List? _fetchedBytes;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadIcon();
+  }
+
+  @override
+  void didUpdateWidget(covariant BrandSquircle oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.iconUrl != widget.iconUrl ||
+        oldWidget.serviceUrl != widget.serviceUrl) {
+      _fetchedBytes = null;
+      _loadIcon();
+    }
+  }
+
+  void _loadIcon() {
+    final hasSource =
+        (widget.iconUrl != null && widget.iconUrl!.trim().isNotEmpty) ||
+            BrandIconCache.extractDomain(widget.serviceUrl) != null;
+    if (!hasSource) return;
+
+    BrandIconCache.instance
+        .resolveIcon(iconUrl: widget.iconUrl, serviceUrl: widget.serviceUrl)
+        .then((bytes) {
+      if (mounted && bytes != null) {
+        setState(() => _fetchedBytes = bytes);
+      }
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final bg = AppTheme.parseHexColor(brandColorHex);
+    final bg = AppTheme.parseHexColor(widget.brandColorHex);
+    final radius = BorderRadius.circular(widget.size * 0.27);
+    final bytes = _fetchedBytes;
+
+    if (bytes != null) {
+      return Container(
+        width: widget.size,
+        height: widget.size,
+        padding: EdgeInsets.all(widget.size * 0.14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: radius,
+          border: Border.all(color: const Color(0x18000000)),
+          boxShadow: [
+            BoxShadow(
+              color: bg.withValues(alpha: 0.16),
+              blurRadius: 8,
+              offset: const Offset(0, 3),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(widget.size * 0.15),
+          child: Image.memory(
+            bytes,
+            fit: BoxFit.contain,
+            errorBuilder: (_, _, _) => Icon(
+              iconForName(widget.iconName),
+              color: bg,
+              size: widget.iconSize ?? widget.size * 0.52,
+            ),
+          ),
+        ),
+      );
+    }
+
     return Container(
-      width: size,
-      height: size,
+      width: widget.size,
+      height: widget.size,
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(size * 0.27),
+        borderRadius: radius,
         boxShadow: [
           BoxShadow(
             color: bg.withValues(alpha: 0.28),
@@ -88,9 +168,9 @@ class BrandSquircle extends StatelessWidget {
         ],
       ),
       child: Icon(
-        iconForName(iconName),
+        iconForName(widget.iconName),
         color: Colors.white,
-        size: iconSize ?? size * 0.52,
+        size: widget.iconSize ?? widget.size * 0.52,
       ),
     );
   }

@@ -5,12 +5,15 @@ class Subscriptions extends Table {
   TextColumn get name => text()();
   TextColumn get providerKey => text().nullable()();
   TextColumn get iconName => text().withDefault(const Constant('credit_card'))();
+  TextColumn get iconUrl => text().nullable()();
   TextColumn get brandColor => text().withDefault(const Constant('#007AFF'))();
   TextColumn get subscriptionType =>
       text().withDefault(const Constant('recurring'))();
   TextColumn get renewalMode => text().withDefault(const Constant('auto'))();
   TextColumn get status => text().withDefault(const Constant('active'))();
   RealColumn get price => real()();
+  RealColumn get renewalPrice => real().nullable()();
+  RealColumn get voucherAmount => real().nullable()();
   TextColumn get currency => text().withDefault(const Constant('CNY'))();
   TextColumn get billingCycleUnit =>
       text().withDefault(const Constant('month'))();

@@ -79,6 +79,8 @@ class SubscriptionDetailScreen extends ConsumerWidget {
                       BrandSquircle(
                         iconName: sub.iconName,
                         brandColorHex: sub.brandColor,
+                        iconUrl: sub.iconUrl,
+                        serviceUrl: sub.url,
                         size: 64,
                       ),
                       const SizedBox(height: 12),
@@ -110,6 +112,35 @@ class SubscriptionDetailScreen extends ConsumerWidget {
                             Chip(
                               label: Text(
                                 '${l10n.trialEndDateLabel}: ${sub.trialEndDate}',
+                              ),
+                            ),
+                          if (sub.renewalPrice != null)
+                            Chip(
+                              backgroundColor:
+                                  AppTheme.appleOrange.withValues(alpha: 0.14),
+                              label: Text(
+                                l10n.nextRenewalPriceBadge(
+                                  '$origSym${sub.renewalPrice!.toStringAsFixed(2)}',
+                                ),
+                                style: const TextStyle(
+                                  color: AppTheme.appleOrange,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          if (sub.voucherAmount != null &&
+                              sub.voucherAmount! > 0)
+                            Chip(
+                              backgroundColor:
+                                  AppTheme.appleGreen.withValues(alpha: 0.14),
+                              label: Text(
+                                l10n.voucherDeductedBadge(
+                                  '$origSym${sub.voucherAmount!.toStringAsFixed(2)}',
+                                ),
+                                style: const TextStyle(
+                                  color: AppTheme.appleGreen,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
                         ],

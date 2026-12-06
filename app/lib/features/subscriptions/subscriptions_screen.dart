@@ -182,6 +182,8 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
                         leading: BrandSquircle(
                           iconName: s.iconName,
                           brandColorHex: s.brandColor,
+                          iconUrl: s.iconUrl,
+                          serviceUrl: s.url,
                         ),
                         title: Row(
                           children: [
@@ -205,6 +207,25 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
                               _TagBadge(
                                 text: l10n.oneTimeBuyout,
                                 color: AppTheme.appleBlue,
+                              ),
+                            ],
+                            if (s.voucherAmount != null &&
+                                s.voucherAmount! > 0) ...[
+                              const SizedBox(width: 6),
+                              _TagBadge(
+                                text: l10n.voucherDeductedBadge(
+                                  '$origSym${s.voucherAmount!.toStringAsFixed(0)}',
+                                ),
+                                color: AppTheme.appleGreen,
+                              ),
+                            ],
+                            if (s.renewalPrice != null) ...[
+                              const SizedBox(width: 6),
+                              _TagBadge(
+                                text: l10n.nextRenewalPriceBadge(
+                                  '$origSym${s.renewalPrice!.toStringAsFixed(0)}',
+                                ),
+                                color: AppTheme.appleOrange,
                               ),
                             ],
                             if (s.status != 'active') ...[

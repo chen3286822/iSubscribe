@@ -1043,6 +1043,84 @@ abstract class AppLocalizations {
   /// **'操作成功'**
   String get actionSuccess;
 
+  /// No description provided for @renewalPriceLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'下次续费原价（首期特价时填写）'**
+  String get renewalPriceLabel;
+
+  /// No description provided for @renewalPriceHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'如黑五首年 99，下次恢复 199，则此处填 199'**
+  String get renewalPriceHint;
+
+  /// No description provided for @voucherAmountLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'每期代金券 / 抵扣金额（可选）'**
+  String get voucherAmountLabel;
+
+  /// No description provided for @voucherAmountHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'如每月有 300 元代金券抵扣续费，实付按减扣后计入'**
+  String get voucherAmountHint;
+
+  /// No description provided for @voucherDeductedBadge.
+  ///
+  /// In zh, this message translates to:
+  /// **'代金券抵扣 {amount}'**
+  String voucherDeductedBadge(String amount);
+
+  /// No description provided for @nextRenewalPriceBadge.
+  ///
+  /// In zh, this message translates to:
+  /// **'下次恢复原价 {amount}'**
+  String nextRenewalPriceBadge(String amount);
+
+  /// No description provided for @recordInitialPaymentLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存时同步记入首期已付历史流水'**
+  String get recordInitialPaymentLabel;
+
+  /// No description provided for @fetchIconTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'从官网自动拉取产品图标'**
+  String get fetchIconTooltip;
+
+  /// No description provided for @addPaymentMethod.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加付款方式'**
+  String get addPaymentMethod;
+
+  /// No description provided for @paymentMethodTypeLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'付款方式类型'**
+  String get paymentMethodTypeLabel;
+
+  /// No description provided for @jumpToToday.
+  ///
+  /// In zh, this message translates to:
+  /// **'今天'**
+  String get jumpToToday;
+
+  /// No description provided for @selectYearMonth.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择年月'**
+  String get selectYearMonth;
+
+  /// No description provided for @autoRecalculate.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动推算'**
+  String get autoRecalculate;
+
   /// No description provided for @itemsCount.
   ///
   /// In zh, this message translates to:

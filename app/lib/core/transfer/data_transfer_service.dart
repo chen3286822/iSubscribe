@@ -84,12 +84,14 @@ class DataTransferService {
     final subs = await db.getAllNonDeletedSubscriptions();
     final buf = StringBuffer();
     buf.writeln(
-      'name,price,currency,subscription_type,renewal_mode,status,billing_cycle_unit,billing_cycle_count,start_date,next_billing_date,is_shared,total_seats,my_seats,my_share_amount,notes',
+      'name,price,renewal_price,voucher_amount,currency,subscription_type,renewal_mode,status,billing_cycle_unit,billing_cycle_count,start_date,next_billing_date,is_shared,total_seats,my_seats,my_share_amount,url,icon_url,notes',
     );
     for (final s in subs) {
       final row = [
         s.name,
         s.price.toString(),
+        s.renewalPrice?.toString() ?? '',
+        s.voucherAmount?.toString() ?? '',
         s.currency,
         s.subscriptionType,
         s.renewalMode,
@@ -102,6 +104,8 @@ class DataTransferService {
         s.totalSeats.toString(),
         s.mySeats.toString(),
         s.myShareAmount?.toString() ?? '',
+        s.url ?? '',
+        s.iconUrl ?? '',
         s.notes ?? '',
       ].map(_csvEscape).join(',');
       buf.writeln(row);
@@ -141,6 +145,8 @@ class DataTransferService {
         }
 
         final price = double.tryParse(cell('price', '0')) ?? 0.0;
+        final renewalPrice = double.tryParse(cell('renewal_price'));
+        final voucherAmount = double.tryParse(cell('voucher_amount'));
         final currency = cell('currency', 'CNY').toUpperCase();
         final subType = cell('subscription_type', 'recurring');
         final renewal = cell('renewal_mode', 'auto');
@@ -154,6 +160,8 @@ class DataTransferService {
         final totalSeats = int.tryParse(cell('total_seats', '1')) ?? 1;
         final mySeats = int.tryParse(cell('my_seats', '1')) ?? 1;
         final myShare = double.tryParse(cell('my_share_amount'));
+        final url = cell('url');
+        final iconUrl = cell('icon_url');
         final notes = cell('notes');
 
         await db.into(db.subscriptions).insert(
@@ -164,6 +172,8 @@ class DataTransferService {
                 renewalMode: Value(renewal),
                 status: Value(status),
                 price: price,
+                renewalPrice: Value(renewalPrice),
+                voucherAmount: Value(voucherAmount),
                 currency: Value(currency),
                 billingCycleUnit: Value(unit),
                 billingCycleCount: Value(count),
@@ -174,6 +184,8 @@ class DataTransferService {
                 totalSeats: Value(totalSeats),
                 mySeats: Value(mySeats),
                 myShareAmount: Value(myShare),
+                url: Value(url.isEmpty ? null : url),
+                iconUrl: Value(iconUrl.isEmpty ? null : iconUrl),
                 notes: Value(notes.isEmpty ? null : notes),
                 createdAtMs: now,
                 updatedAtMs: now,

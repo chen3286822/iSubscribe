@@ -248,6 +248,8 @@ class AnalyticsScreen extends ConsumerWidget {
                         leading: BrandSquircle(
                           iconName: b.iconName,
                           brandColorHex: b.brandColor,
+                          iconUrl: b.iconUrl,
+                          serviceUrl: b.url,
                           size: 40,
                         ),
                         title: Text(
