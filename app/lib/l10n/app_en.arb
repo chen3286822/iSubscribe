@@ -34,7 +34,7 @@
   "trialEndingBadge": "Trial Ending",
   "autoRenew": "Auto-renew",
   "manualRenew": "Manual",
-  "oneTimeBuyout": "One-time",
+  "oneTimeBuyout": "One-Time / Prepaid",
   "recurringSub": "Recurring",
   "trialSub": "Trial",
   "dueToday": "Due today",
@@ -59,7 +59,7 @@
   "statusCancelled": "Cancelled",
   "statusExpired": "Expired",
   "noSubscriptionsYet": "No subscriptions yet",
-  "noSubscriptionsDesc": "Tap below to add from 50+ curated presets or create a custom entry. Works 100% offline.",
+  "noSubscriptionsDesc": "Tap below to add from 80+ curated presets or create a custom entry. Works 100% offline.",
   "choosePreset": "Choose a Preset",
   "customCreate": "Custom Entry",
   "allPresets": "All Presets",
@@ -341,6 +341,97 @@
   "@draftPendingBadge": {
     "placeholders": {
       "count": { "type": "int" }
+    }
+  },
+  "multiTierToggleTitle": "Multi-Tier Membership Queue",
+  "multiTierToggleSubtitle": "For stacked tiers (e.g. SVIP includes VIP); renewing a higher tier auto-defers lower tiers",
+  "multiTierOrderHint": "Order from highest to lowest priority; lower tiers relay automatically after higher ones expire",
+  "addTierButton": "Add Tier",
+  "tierNameLabel": "Tier Name (e.g. SVIP)",
+  "tierExpiresAtLabel": "Expires On",
+  "tierDeferOnHigherLabel": "Defer on higher tier renewal",
+  "tierNotifyLabel": "Expiry/Downgrade Alert",
+  "tierQuickPresetsLabel": "Quick Tiers:",
+  "tierMoveUpTooltip": "Move up (higher priority)",
+  "tierMoveDownTooltip": "Move down (lower priority)",
+  "tierTimelineTitle": "Membership Tier Timeline",
+  "tierRenewAction": "Renew / Extend",
+  "tierStateActive": "Active",
+  "tierStateQueuedDays": "Relay +{days}d",
+  "@tierStateQueuedDays": {
+    "placeholders": {
+      "days": { "type": "int" }
+    }
+  },
+  "tierStateCovered": "Covered by higher tier",
+  "tierStateExpired": "Expired",
+  "tierActiveBadge": "Active: {tier}",
+  "@tierActiveBadge": {
+    "placeholders": {
+      "tier": { "type": "String" }
+    }
+  },
+  "tierDowngradeSubtitle": "{tier} expires → downgrades to {nextTier}",
+  "@tierDowngradeSubtitle": {
+    "placeholders": {
+      "tier": { "type": "String" },
+      "nextTier": { "type": "String" }
+    }
+  },
+  "tierFinalExpirySubtitle": "{tier} expires (all benefits end)",
+  "@tierFinalExpirySubtitle": {
+    "placeholders": {
+      "tier": { "type": "String" }
+    }
+  },
+  "tierListSummaryTwo": "{activeTier} to {activeDate} · {nextTier} to {nextDate}",
+  "@tierListSummaryTwo": {
+    "placeholders": {
+      "activeTier": { "type": "String" },
+      "activeDate": { "type": "String" },
+      "nextTier": { "type": "String" },
+      "nextDate": { "type": "String" }
+    }
+  },
+  "tierListSummaryMany": "{activeTier} to {activeDate} · {count} tiers · ends {finalDate}",
+  "@tierListSummaryMany": {
+    "placeholders": {
+      "activeTier": { "type": "String" },
+      "activeDate": { "type": "String" },
+      "count": { "type": "int" },
+      "finalDate": { "type": "String" }
+    }
+  },
+  "tierRenewSheetTitle": "Renew / Extend Tier",
+  "tierRenewSelectTier": "Tier to Extend",
+  "tierRenewDuration": "Duration",
+  "tierRenewCustomDays": "Custom Days",
+  "tierRenewActualAmount": "Actual Amount Paid",
+  "tierRenewActualAmountHint": "Enter 0 for free promo or joint-bundle gifts",
+  "tierRenewNoteHint": "Note (e.g. Tencent Video + JD PLUS bundle)",
+  "tierRenewPreviewTitle": "Deferral Preview",
+  "tierRenewDeferredTag": "Deferred",
+  "tierRenewConfirm": "Confirm & Record",
+  "tierRenewSuccessSnack": "Tier durations updated & payment recorded",
+  "tierDuration1Month": "+1 Month",
+  "tierDuration3Months": "+3 Months",
+  "tierDuration1Year": "+1 Year",
+  "tierDurationCustom": "Custom Days",
+  "tierDaysRemaining": "{days}d left",
+  "@tierDaysRemaining": {
+    "placeholders": {
+      "days": { "type": "int" }
+    }
+  },
+  "tierSyncPrimaryDateAction": "Sync to primary date",
+  "enableRenewalPriceSwitch": "Intro Price / Renewal Rate",
+  "enableVoucherSwitch": "Per-Cycle Voucher / Credit",
+  "oneTimePrepaidHint": "For buyouts or prepaid/bundle cards: excluded from monthly spend; tracks expiry & top-ups",
+  "multiTierCycleHint": "Multi-tier active: cycle is only for monthly cost estimate; expiry dates follow the tier queue below",
+  "datesManagedByTiersHint": "Expiry & downgrade dates managed by tiers above: {summary}",
+  "@datesManagedByTiersHint": {
+    "placeholders": {
+      "summary": { "type": "String" }
     }
   }
 }

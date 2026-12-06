@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'currency_converter.dart';
+import 'tier_calculator.dart';
 
 /// Pure Dart representation of a subscription for financial & schedule calculations.
 class SubscriptionSnapshot {
@@ -31,6 +32,7 @@ class SubscriptionSnapshot {
     this.iconUrl,
     this.url,
     this.brandColor = '#007AFF',
+    this.tiers = const [],
   });
 
   final String id;
@@ -64,6 +66,7 @@ class SubscriptionSnapshot {
   final String? iconUrl;
   final String? url;
   final String brandColor;
+  final List<SubscriptionTier> tiers;
 }
 
 class BillingSnapshotDraft {
@@ -93,6 +96,9 @@ class ProjectedRenewalEvent {
     required this.isTrialEnd,
     required this.amountInOriginal,
     required this.amountInBase,
+    this.tierName,
+    this.nextTierName,
+    this.countsTowardsBillingTotal = true,
   });
 
   final SubscriptionSnapshot subscription;
@@ -100,6 +106,9 @@ class ProjectedRenewalEvent {
   final bool isTrialEnd;
   final double amountInOriginal;
   final double amountInBase;
+  final String? tierName;
+  final String? nextTierName;
+  final bool countsTowardsBillingTotal;
 }
 
 /// Pure Dart financial calculator: cycle normalization, AA split, voucher deduction,
@@ -271,6 +280,41 @@ class BillingCalculator {
             ),
           );
         }
+      }
+
+      if (sub.tiers.isNotEmpty) {
+        final resolution = TierCalculator.resolve(sub.tiers, asOf: start);
+        for (final entry in resolution.entries) {
+          if (entry.state != TierState.active &&
+              entry.state != TierState.queued) {
+            continue;
+          }
+          final d = entry.tier.expiresAt;
+          if (!d.isBefore(start) && !d.isAfter(end)) {
+            final isPrimary = entry == resolution.activeEntry;
+            final nextTier = resolution.nextTierAfter(entry.index)?.tier.name;
+            final isBillable = isPrimary && sub.subscriptionType != 'one_time';
+            final amtOrig = isBillable
+                ? effectiveRenewalAmount(sub, useMyShare: useMyShare)
+                : 0.0;
+            final amtBase = isBillable
+                ? converter.convertToBase(amtOrig, sub.currency)
+                : 0.0;
+            events.add(
+              ProjectedRenewalEvent(
+                subscription: sub,
+                date: d,
+                isTrialEnd: false,
+                amountInOriginal: amtOrig,
+                amountInBase: amtBase,
+                tierName: entry.tier.name,
+                nextTierName: nextTier,
+                countsTowardsBillingTotal: isBillable,
+              ),
+            );
+          }
+        }
+        continue;
       }
 
       if (sub.subscriptionType == 'one_time' ||

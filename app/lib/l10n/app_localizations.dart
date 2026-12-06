@@ -242,13 +242,13 @@ abstract class AppLocalizations {
   /// No description provided for @oneTimeBuyout.
   ///
   /// In zh, this message translates to:
-  /// **'买断制'**
+  /// **'买断 / 囤卡'**
   String get oneTimeBuyout;
 
   /// No description provided for @recurringSub.
   ///
   /// In zh, this message translates to:
-  /// **'循环订阅'**
+  /// **'周期订阅'**
   String get recurringSub;
 
   /// No description provided for @trialSub.
@@ -332,7 +332,7 @@ abstract class AppLocalizations {
   /// No description provided for @noSubscriptionsDesc.
   ///
   /// In zh, this message translates to:
-  /// **'点击下方按钮，从 50+ 常见服务模板或自定义添加你的第一条订阅（纯离线即可使用）。'**
+  /// **'点击下方按钮，从 80+ 常见服务模板或自定义添加你的第一条订阅（纯离线即可使用）。'**
   String get noSubscriptionsDesc;
 
   /// No description provided for @choosePreset.
@@ -1684,6 +1684,280 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'{count} 条待确认'**
   String draftPendingBadge(int count);
+
+  /// No description provided for @multiTierToggleTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'多等级会员 / 顺延队列'**
+  String get multiTierToggleTitle;
+
+  /// No description provided for @multiTierToggleSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'适用于含包含关系的会员（如 SVIP 含 VIP），续费高等级时自动顺延低等级'**
+  String get multiTierToggleSubtitle;
+
+  /// No description provided for @multiTierOrderHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'按权益从高到低排列（最上方优先生效），高等级到期后自动接力下一级'**
+  String get multiTierOrderHint;
+
+  /// No description provided for @addTierButton.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加等级'**
+  String get addTierButton;
+
+  /// No description provided for @tierNameLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'等级名称（如 SVIP）'**
+  String get tierNameLabel;
+
+  /// No description provided for @tierExpiresAtLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'到期日'**
+  String get tierExpiresAtLabel;
+
+  /// No description provided for @tierDeferOnHigherLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'高等级续费时自动顺延'**
+  String get tierDeferOnHigherLabel;
+
+  /// No description provided for @tierNotifyLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'到期/降级提醒'**
+  String get tierNotifyLabel;
+
+  /// No description provided for @tierQuickPresetsLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'快捷等级：'**
+  String get tierQuickPresetsLabel;
+
+  /// No description provided for @tierMoveUpTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'上移（提高优先级）'**
+  String get tierMoveUpTooltip;
+
+  /// No description provided for @tierMoveDownTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'下移（降低优先级）'**
+  String get tierMoveDownTooltip;
+
+  /// No description provided for @tierTimelineTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'会员等级时间轴'**
+  String get tierTimelineTitle;
+
+  /// No description provided for @tierRenewAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'续费 / 记一笔'**
+  String get tierRenewAction;
+
+  /// No description provided for @tierStateActive.
+  ///
+  /// In zh, this message translates to:
+  /// **'生效中'**
+  String get tierStateActive;
+
+  /// No description provided for @tierStateQueuedDays.
+  ///
+  /// In zh, this message translates to:
+  /// **'顺延接力 +{days}天'**
+  String tierStateQueuedDays(int days);
+
+  /// No description provided for @tierStateCovered.
+  ///
+  /// In zh, this message translates to:
+  /// **'已被更高等级覆盖'**
+  String get tierStateCovered;
+
+  /// No description provided for @tierStateExpired.
+  ///
+  /// In zh, this message translates to:
+  /// **'已过期'**
+  String get tierStateExpired;
+
+  /// No description provided for @tierActiveBadge.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前：{tier}'**
+  String tierActiveBadge(String tier);
+
+  /// No description provided for @tierDowngradeSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'{tier} 到期 → 将降级为 {nextTier}'**
+  String tierDowngradeSubtitle(String tier, String nextTier);
+
+  /// No description provided for @tierFinalExpirySubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'{tier} 到期（全部权益结束）'**
+  String tierFinalExpirySubtitle(String tier);
+
+  /// No description provided for @tierListSummaryTwo.
+  ///
+  /// In zh, this message translates to:
+  /// **'{activeTier} 至 {activeDate} · 接力 {nextTier} 至 {nextDate}'**
+  String tierListSummaryTwo(
+    String activeTier,
+    String activeDate,
+    String nextTier,
+    String nextDate,
+  );
+
+  /// No description provided for @tierListSummaryMany.
+  ///
+  /// In zh, this message translates to:
+  /// **'{activeTier} 至 {activeDate} · 共 {count} 级 · 最终至 {finalDate}'**
+  String tierListSummaryMany(
+    String activeTier,
+    String activeDate,
+    int count,
+    String finalDate,
+  );
+
+  /// No description provided for @tierRenewSheetTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'续费 / 延长会员时长'**
+  String get tierRenewSheetTitle;
+
+  /// No description provided for @tierRenewSelectTier.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择续费等级'**
+  String get tierRenewSelectTier;
+
+  /// No description provided for @tierRenewDuration.
+  ///
+  /// In zh, this message translates to:
+  /// **'延长周期'**
+  String get tierRenewDuration;
+
+  /// No description provided for @tierRenewCustomDays.
+  ///
+  /// In zh, this message translates to:
+  /// **'自定义天数'**
+  String get tierRenewCustomDays;
+
+  /// No description provided for @tierRenewActualAmount.
+  ///
+  /// In zh, this message translates to:
+  /// **'本次实付金额'**
+  String get tierRenewActualAmount;
+
+  /// No description provided for @tierRenewActualAmountHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'活动赠送或联合会员分摊可填 0'**
+  String get tierRenewActualAmountHint;
+
+  /// No description provided for @tierRenewNoteHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'备注（如：腾讯视频+京东PLUS联合年卡）'**
+  String get tierRenewNoteHint;
+
+  /// No description provided for @tierRenewPreviewTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'顺延结果预览'**
+  String get tierRenewPreviewTitle;
+
+  /// No description provided for @tierRenewDeferredTag.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动顺延'**
+  String get tierRenewDeferredTag;
+
+  /// No description provided for @tierRenewConfirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'确认续费并记账'**
+  String get tierRenewConfirm;
+
+  /// No description provided for @tierRenewSuccessSnack.
+  ///
+  /// In zh, this message translates to:
+  /// **'已更新会员时长并记录流水'**
+  String get tierRenewSuccessSnack;
+
+  /// No description provided for @tierDuration1Month.
+  ///
+  /// In zh, this message translates to:
+  /// **'+1 个月'**
+  String get tierDuration1Month;
+
+  /// No description provided for @tierDuration3Months.
+  ///
+  /// In zh, this message translates to:
+  /// **'+3 个月'**
+  String get tierDuration3Months;
+
+  /// No description provided for @tierDuration1Year.
+  ///
+  /// In zh, this message translates to:
+  /// **'+1 年'**
+  String get tierDuration1Year;
+
+  /// No description provided for @tierDurationCustom.
+  ///
+  /// In zh, this message translates to:
+  /// **'自定义天数'**
+  String get tierDurationCustom;
+
+  /// No description provided for @tierDaysRemaining.
+  ///
+  /// In zh, this message translates to:
+  /// **'剩 {days} 天'**
+  String tierDaysRemaining(int days);
+
+  /// No description provided for @tierSyncPrimaryDateAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'同步为主到期日'**
+  String get tierSyncPrimaryDateAction;
+
+  /// No description provided for @enableRenewalPriceSwitch.
+  ///
+  /// In zh, this message translates to:
+  /// **'首期特价 / 续费调价'**
+  String get enableRenewalPriceSwitch;
+
+  /// No description provided for @enableVoucherSwitch.
+  ///
+  /// In zh, this message translates to:
+  /// **'每期代金券 / 抵扣'**
+  String get enableVoucherSwitch;
+
+  /// No description provided for @oneTimePrepaidHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'适用于买断或联合会员囤卡：不计入月均固定支出，仅跟踪到期与续期记录'**
+  String get oneTimePrepaidHint;
+
+  /// No description provided for @multiTierCycleHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'已开启多等级：此处周期仅用于折算月均支出，到期节点由下方等级队列托管'**
+  String get multiTierCycleHint;
+
+  /// No description provided for @datesManagedByTiersHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'到期与降级节点已由上方等级队列托管：{summary}'**
+  String datesManagedByTiersHint(String summary);
 }
 
 class _AppLocalizationsDelegate

@@ -86,7 +86,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get manualRenew => 'Manual';
 
   @override
-  String get oneTimeBuyout => 'One-time';
+  String get oneTimeBuyout => 'One-Time / Prepaid';
 
   @override
   String get recurringSub => 'Recurring';
@@ -136,7 +136,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get noSubscriptionsDesc =>
-      'Tap below to add from 50+ curated presets or create a custom entry. Works 100% offline.';
+      'Tap below to add from 80+ curated presets or create a custom entry. Works 100% offline.';
 
   @override
   String get choosePreset => 'Choose a Preset';
@@ -857,5 +857,169 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String draftPendingBadge(int count) {
     return '$count pending';
+  }
+
+  @override
+  String get multiTierToggleTitle => 'Multi-Tier Membership Queue';
+
+  @override
+  String get multiTierToggleSubtitle =>
+      'For stacked tiers (e.g. SVIP includes VIP); renewing a higher tier auto-defers lower tiers';
+
+  @override
+  String get multiTierOrderHint =>
+      'Order from highest to lowest priority; lower tiers relay automatically after higher ones expire';
+
+  @override
+  String get addTierButton => 'Add Tier';
+
+  @override
+  String get tierNameLabel => 'Tier Name (e.g. SVIP)';
+
+  @override
+  String get tierExpiresAtLabel => 'Expires On';
+
+  @override
+  String get tierDeferOnHigherLabel => 'Defer on higher tier renewal';
+
+  @override
+  String get tierNotifyLabel => 'Expiry/Downgrade Alert';
+
+  @override
+  String get tierQuickPresetsLabel => 'Quick Tiers:';
+
+  @override
+  String get tierMoveUpTooltip => 'Move up (higher priority)';
+
+  @override
+  String get tierMoveDownTooltip => 'Move down (lower priority)';
+
+  @override
+  String get tierTimelineTitle => 'Membership Tier Timeline';
+
+  @override
+  String get tierRenewAction => 'Renew / Extend';
+
+  @override
+  String get tierStateActive => 'Active';
+
+  @override
+  String tierStateQueuedDays(int days) {
+    return 'Relay +${days}d';
+  }
+
+  @override
+  String get tierStateCovered => 'Covered by higher tier';
+
+  @override
+  String get tierStateExpired => 'Expired';
+
+  @override
+  String tierActiveBadge(String tier) {
+    return 'Active: $tier';
+  }
+
+  @override
+  String tierDowngradeSubtitle(String tier, String nextTier) {
+    return '$tier expires → downgrades to $nextTier';
+  }
+
+  @override
+  String tierFinalExpirySubtitle(String tier) {
+    return '$tier expires (all benefits end)';
+  }
+
+  @override
+  String tierListSummaryTwo(
+    String activeTier,
+    String activeDate,
+    String nextTier,
+    String nextDate,
+  ) {
+    return '$activeTier to $activeDate · $nextTier to $nextDate';
+  }
+
+  @override
+  String tierListSummaryMany(
+    String activeTier,
+    String activeDate,
+    int count,
+    String finalDate,
+  ) {
+    return '$activeTier to $activeDate · $count tiers · ends $finalDate';
+  }
+
+  @override
+  String get tierRenewSheetTitle => 'Renew / Extend Tier';
+
+  @override
+  String get tierRenewSelectTier => 'Tier to Extend';
+
+  @override
+  String get tierRenewDuration => 'Duration';
+
+  @override
+  String get tierRenewCustomDays => 'Custom Days';
+
+  @override
+  String get tierRenewActualAmount => 'Actual Amount Paid';
+
+  @override
+  String get tierRenewActualAmountHint =>
+      'Enter 0 for free promo or joint-bundle gifts';
+
+  @override
+  String get tierRenewNoteHint => 'Note (e.g. Tencent Video + JD PLUS bundle)';
+
+  @override
+  String get tierRenewPreviewTitle => 'Deferral Preview';
+
+  @override
+  String get tierRenewDeferredTag => 'Deferred';
+
+  @override
+  String get tierRenewConfirm => 'Confirm & Record';
+
+  @override
+  String get tierRenewSuccessSnack =>
+      'Tier durations updated & payment recorded';
+
+  @override
+  String get tierDuration1Month => '+1 Month';
+
+  @override
+  String get tierDuration3Months => '+3 Months';
+
+  @override
+  String get tierDuration1Year => '+1 Year';
+
+  @override
+  String get tierDurationCustom => 'Custom Days';
+
+  @override
+  String tierDaysRemaining(int days) {
+    return '${days}d left';
+  }
+
+  @override
+  String get tierSyncPrimaryDateAction => 'Sync to primary date';
+
+  @override
+  String get enableRenewalPriceSwitch => 'Intro Price / Renewal Rate';
+
+  @override
+  String get enableVoucherSwitch => 'Per-Cycle Voucher / Credit';
+
+  @override
+  String get oneTimePrepaidHint =>
+      'For buyouts or prepaid/bundle cards: excluded from monthly spend; tracks expiry & top-ups';
+
+  @override
+  String get multiTierCycleHint =>
+      'Multi-tier active: cycle is only for monthly cost estimate; expiry dates follow the tier queue below';
+
+  @override
+  String datesManagedByTiersHint(String summary) {
+    return 'Expiry & downgrade dates managed by tiers above: $summary';
   }
 }

@@ -10,6 +10,7 @@ import 'package:uuid/uuid.dart';
 import '../../core/database/app_database.dart';
 import '../../core/domain/billing_calculator.dart';
 import '../../core/domain/currency_converter.dart';
+import '../../core/domain/tier_calculator.dart';
 import '../../core/notifications/notification_service.dart';
 import '../../core/presets/preset_repository.dart';
 import '../../core/providers/app_providers.dart';
@@ -73,6 +74,11 @@ class _SubscriptionFormScreenState
   List<int> _remindDays = [1, 3];
   bool _notifyEnabled = true;
   List<Map<String, dynamic>> _members = [];
+  bool _hasTiers = false;
+  bool _hasRenewalPrice = false;
+  bool _hasVoucher = false;
+  List<SubscriptionTier> _tiers = [];
+  final List<TextEditingController> _tierNameCtrls = [];
 
   int? _existingCreatedMs;
   bool _loadingExisting = false;
@@ -106,9 +112,11 @@ class _SubscriptionFormScreenState
       _priceCtrl.text = p.price!.toString();
     }
     if (p.renewalPrice != null) {
+      _hasRenewalPrice = true;
       _renewalPriceCtrl.text = p.renewalPrice!.toString();
     }
-    if (p.voucherAmount != null) {
+    if (p.voucherAmount != null && p.voucherAmount! > 0) {
+      _hasVoucher = true;
       _voucherAmountCtrl.text = p.voucherAmount!.toString();
     }
     if (p.currency != null && p.currency!.isNotEmpty) {
@@ -178,7 +186,9 @@ class _SubscriptionFormScreenState
       _nameCtrl.text = sub.name;
       _priceCtrl.text = sub.price.toString();
       _renewalPriceCtrl.text = sub.renewalPrice?.toString() ?? '';
+      _hasRenewalPrice = sub.renewalPrice != null;
       _voucherAmountCtrl.text = sub.voucherAmount?.toString() ?? '';
+      _hasVoucher = sub.voucherAmount != null && sub.voucherAmount! > 0;
       _cycleCountCtrl.text = sub.billingCycleCount.toString();
       _totalSeatsCtrl.text = sub.totalSeats.toString();
       _mySeatsCtrl.text = sub.mySeats.toString();
@@ -212,6 +222,11 @@ class _SubscriptionFormScreenState
               rawMembers.map((e) => Map<String, dynamic>.from(e as Map)).toList();
         } catch (_) {}
       }
+      final parsedTiers = SubscriptionTier.parseList(sub.tiersJson);
+      if (parsedTiers.isNotEmpty) {
+        _hasTiers = true;
+        _setTiers(parsedTiers);
+      }
     }
     if (mounted) setState(() => _loadingExisting = false);
   }
@@ -230,7 +245,94 @@ class _SubscriptionFormScreenState
     _myShareCtrl.dispose();
     _urlCtrl.dispose();
     _notesCtrl.dispose();
+    for (final c in _tierNameCtrls) {
+      c.dispose();
+    }
     super.dispose();
+  }
+
+  void _setTiers(List<SubscriptionTier> next) {
+    for (final c in _tierNameCtrls) {
+      c.dispose();
+    }
+    _tierNameCtrls.clear();
+    _tiers = List<SubscriptionTier>.from(next);
+    for (final t in _tiers) {
+      _tierNameCtrls.add(TextEditingController(text: t.name));
+    }
+  }
+
+  void _addTierItem({String name = '', DateTime? expiresAt}) {
+    final fallbackDate = _nextBillingDate ??
+        DateTime.now().add(const Duration(days: 30));
+    final tier = SubscriptionTier(
+      name: name,
+      expiresAt: expiresAt ?? fallbackDate,
+      deferOnHigherRenew: true,
+      notifyEnabled: true,
+    );
+    setState(() {
+      _tiers.add(tier);
+      _tierNameCtrls.add(TextEditingController(text: name));
+    });
+    _syncPrimaryDateFromTiersIfNeeded();
+  }
+
+  void _removeTierItem(int index) {
+    setState(() {
+      _tiers.removeAt(index);
+      final ctrl = _tierNameCtrls.removeAt(index);
+      ctrl.dispose();
+    });
+    _syncPrimaryDateFromTiersIfNeeded();
+  }
+
+  void _moveTierItem(int index, int delta) {
+    final target = index + delta;
+    if (target < 0 || target >= _tiers.length) return;
+    setState(() {
+      final tier = _tiers.removeAt(index);
+      _tiers.insert(target, tier);
+      final ctrl = _tierNameCtrls.removeAt(index);
+      _tierNameCtrls.insert(target, ctrl);
+    });
+    _syncPrimaryDateFromTiersIfNeeded();
+  }
+
+  List<SubscriptionTier> _collectCurrentTiers() {
+    final out = <SubscriptionTier>[];
+    for (var i = 0; i < _tiers.length; i++) {
+      final name = _tierNameCtrls[i].text.trim();
+      out.add(_tiers[i].copyWith(name: name));
+    }
+    return out;
+  }
+
+  void _syncPrimaryDateFromTiersIfNeeded({bool force = false}) {
+    if (!_hasTiers || _tiers.isEmpty) return;
+    final resolution = TierCalculator.resolve(_tiers);
+    if (force || !_nextBillingManuallyEdited || _renewalMode == 'manual') {
+      setState(() {
+        if (_subscriptionType == 'one_time') {
+          if (resolution.finalExpiresAt != null) {
+            _endDate = resolution.finalExpiresAt;
+          }
+        } else if (resolution.primaryNextDate != null) {
+          _nextBillingDate = resolution.primaryNextDate;
+        }
+      });
+    }
+  }
+
+  List<String> _suggestedTierChips() {
+    if (_providerKey != null) {
+      final matched =
+          _presets.where((p) => p.key == _providerKey).firstOrNull;
+      if (matched != null && matched.suggestedTiers.isNotEmpty) {
+        return matched.suggestedTiers;
+      }
+    }
+    return const ['SVIP', 'VIP'];
   }
 
   void _applyPreset(ServicePreset preset, List<Category> cats) {
@@ -282,9 +384,13 @@ class _SubscriptionFormScreenState
           ? const Center(child: CircularProgressIndicator())
           : Form(
               key: _formKey,
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
-                children: [
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 780),
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+                    children: [
                   if (widget.subscriptionId == null && widget.prefill == null) ...[
                     Card(
                       child: ListTile(
@@ -549,32 +655,33 @@ class _SubscriptionFormScreenState
                               ),
                             ],
                           ),
+                          if (_subscriptionType == 'one_time') ...[
+                            const SizedBox(height: 10),
+                            Text(
+                              l10n.oneTimePrepaidHint,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                              ),
+                            ),
+                          ],
                           if (_subscriptionType != 'one_time') ...[
                             const SizedBox(height: 12),
-                            TextFormField(
-                              controller: _renewalPriceCtrl,
-                              keyboardType:
-                                  const TextInputType.numberWithOptions(
-                                decimal: true,
+                            if (_hasTiers && _tiers.isNotEmpty) ...[
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: Text(
+                                  l10n.multiTierCycleHint,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: AppTheme.appleBlue
+                                        .withValues(alpha: 0.9),
+                                  ),
+                                ),
                               ),
-                              decoration: InputDecoration(
-                                labelText: l10n.renewalPriceLabel,
-                                hintText: l10n.renewalPriceHint,
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            TextFormField(
-                              controller: _voucherAmountCtrl,
-                              keyboardType:
-                                  const TextInputType.numberWithOptions(
-                                decimal: true,
-                              ),
-                              decoration: InputDecoration(
-                                labelText: l10n.voucherAmountLabel,
-                                hintText: l10n.voucherAmountHint,
-                              ),
-                            ),
-                            const SizedBox(height: 14),
+                            ],
                             Row(
                               children: [
                                 Expanded(
@@ -641,38 +748,57 @@ class _SubscriptionFormScreenState
                               onSelectionChanged: (v) =>
                                   setState(() => _renewalMode = v.first),
                             ),
+                            const SizedBox(height: 6),
+                            SwitchListTile(
+                              dense: true,
+                              contentPadding: EdgeInsets.zero,
+                              title: Text(l10n.enableRenewalPriceSwitch),
+                              value: _hasRenewalPrice,
+                              onChanged: (v) => setState(() {
+                                _hasRenewalPrice = v;
+                                if (!v) _renewalPriceCtrl.clear();
+                              }),
+                            ),
+                            if (_hasRenewalPrice) ...[
+                              TextFormField(
+                                controller: _renewalPriceCtrl,
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                  decimal: true,
+                                ),
+                                decoration: InputDecoration(
+                                  labelText: l10n.renewalPriceLabel,
+                                  hintText: l10n.renewalPriceHint,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                            ],
+                            SwitchListTile(
+                              dense: true,
+                              contentPadding: EdgeInsets.zero,
+                              title: Text(l10n.enableVoucherSwitch),
+                              value: _hasVoucher,
+                              onChanged: (v) => setState(() {
+                                _hasVoucher = v;
+                                if (!v) _voucherAmountCtrl.clear();
+                              }),
+                            ),
+                            if (_hasVoucher) ...[
+                              TextFormField(
+                                controller: _voucherAmountCtrl,
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                  decimal: true,
+                                ),
+                                decoration: InputDecoration(
+                                  labelText: l10n.voucherAmountLabel,
+                                  hintText: l10n.voucherAmountHint,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                            ],
                           ],
-                          if (widget.subscriptionId == null && widget.prefill == null) ...[
-                    Card(
-                      child: ListTile(
-                        leading: Container(
-                          width: 36,
-                          height: 36,
-                          decoration: BoxDecoration(
-                            color: AppTheme.appleBlue.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: const Icon(
-                            CupertinoIcons.sparkles,
-                            color: AppTheme.appleBlue,
-                            size: 18,
-                          ),
-                        ),
-                        title: Text(
-                          l10n.aiImportTitle,
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                        subtitle: Text(
-                          l10n.aiConfigDesc,
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                        trailing: const Icon(CupertinoIcons.chevron_right, size: 16),
-                        onTap: () => context.pushReplacement('/subscriptions/ai-import'),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                  ],
-                  if (widget.subscriptionId == null) ...[
+                          if (widget.subscriptionId == null) ...[
                             const SizedBox(height: 8),
                             CheckboxListTile(
                               contentPadding: EdgeInsets.zero,
@@ -690,11 +816,304 @@ class _SubscriptionFormScreenState
                   ),
                   const SizedBox(height: 12),
 
+                  // Multi-Tier Stacked Membership Card (above Dates Card)
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SwitchListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(l10n.multiTierToggleTitle),
+                            subtitle: Text(
+                              l10n.multiTierToggleSubtitle,
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                            value: _hasTiers,
+                            onChanged: (v) {
+                              setState(() {
+                                _hasTiers = v;
+                                if (v && _tiers.isEmpty) {
+                                  final suggestions = _suggestedTierChips();
+                                  final baseDate = _nextBillingDate ??
+                                      DateTime.now().add(
+                                        const Duration(days: 30),
+                                      );
+                                  if (suggestions.length >= 2) {
+                                    final startIdx =
+                                        suggestions.length > 2 ? 1 : 0;
+                                    _setTiers([
+                                      SubscriptionTier(
+                                        name: suggestions[startIdx],
+                                        expiresAt: baseDate,
+                                      ),
+                                      SubscriptionTier(
+                                        name: suggestions[startIdx + 1],
+                                        expiresAt: baseDate,
+                                      ),
+                                    ]);
+                                  } else {
+                                    _setTiers([
+                                      SubscriptionTier(
+                                        name: suggestions.first,
+                                        expiresAt: baseDate,
+                                      ),
+                                    ]);
+                                  }
+                                }
+                              });
+                              if (v) {
+                                _syncPrimaryDateFromTiersIfNeeded();
+                              }
+                            },
+                          ),
+                          if (_hasTiers) ...[
+                            const SizedBox(height: 6),
+                            Text(
+                              l10n.multiTierOrderHint,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Text(
+                                  l10n.tierQuickPresetsLabel,
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                                for (final presetTier
+                                    in _suggestedTierChips())
+                                  ActionChip(
+                                    label: Text('+ $presetTier'),
+                                    onPressed: () {
+                                      final exists = _tierNameCtrls.any(
+                                        (c) =>
+                                            c.text.trim().toLowerCase() ==
+                                            presetTier.toLowerCase(),
+                                      );
+                                      if (!exists) {
+                                        _addTierItem(name: presetTier);
+                                      }
+                                    },
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            for (var i = 0; i < _tiers.length; i++) ...[
+                              Container(
+                                margin: const EdgeInsets.only(bottom: 10),
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .surfaceContainerHighest
+                                      .withValues(alpha: 0.35),
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 3,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: (i == 0
+                                                    ? AppTheme.appleOrange
+                                                    : AppTheme.appleBlue)
+                                                .withValues(alpha: 0.16),
+                                            borderRadius:
+                                                BorderRadius.circular(8),
+                                          ),
+                                          child: Text(
+                                            '#${i + 1}',
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                              color: i == 0
+                                                  ? AppTheme.appleOrange
+                                                  : AppTheme.appleBlue,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: TextFormField(
+                                            controller: _tierNameCtrls[i],
+                                            decoration: InputDecoration(
+                                              labelText: l10n.tierNameLabel,
+                                              isDense: true,
+                                            ),
+                                            onChanged: (v) {
+                                              _tiers[i] = _tiers[i].copyWith(
+                                                name: v.trim(),
+                                              );
+                                            },
+                                          ),
+                                        ),
+                                        IconButton(
+                                          tooltip: l10n.tierMoveUpTooltip,
+                                          icon: const Icon(
+                                            CupertinoIcons.arrow_up,
+                                            size: 16,
+                                          ),
+                                          onPressed: i == 0
+                                              ? null
+                                              : () => _moveTierItem(i, -1),
+                                        ),
+                                        IconButton(
+                                          tooltip: l10n.tierMoveDownTooltip,
+                                          icon: const Icon(
+                                            CupertinoIcons.arrow_down,
+                                            size: 16,
+                                          ),
+                                          onPressed: i == _tiers.length - 1
+                                              ? null
+                                              : () => _moveTierItem(i, 1),
+                                        ),
+                                        IconButton(
+                                          tooltip: l10n.delete,
+                                          icon: const Icon(
+                                            CupertinoIcons.trash,
+                                            size: 16,
+                                            color: AppTheme.appleRed,
+                                          ),
+                                          onPressed: _tiers.length <= 1
+                                              ? null
+                                              : () => _removeTierItem(i),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Row(
+                                      children: [
+                                        Text(
+                                          '${l10n.tierExpiresAtLabel}:',
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodySmall,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        ActionChip(
+                                          avatar: const Icon(
+                                            CupertinoIcons.calendar,
+                                            size: 15,
+                                          ),
+                                          label: Text(
+                                            AppDatabase.formatDate(
+                                              _tiers[i].expiresAt,
+                                            ),
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.w600,
+                                              color: AppTheme.appleBlue,
+                                            ),
+                                          ),
+                                          onPressed: () async {
+                                            final picked =
+                                                await showAppleDatePicker(
+                                              context,
+                                              initialDate: _tiers[i].expiresAt,
+                                            );
+                                            if (picked != null) {
+                                              setState(() {
+                                                _tiers[i] = _tiers[i].copyWith(
+                                                  expiresAt: picked,
+                                                );
+                                              });
+                                              _syncPrimaryDateFromTiersIfNeeded();
+                                            }
+                                          },
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 4,
+                                      children: [
+                                        if (i > 0)
+                                          FilterChip(
+                                            label: Text(
+                                              l10n.tierDeferOnHigherLabel,
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                              ),
+                                            ),
+                                            selected:
+                                                _tiers[i].deferOnHigherRenew,
+                                            onSelected: (on) {
+                                              setState(() {
+                                                _tiers[i] = _tiers[i].copyWith(
+                                                  deferOnHigherRenew: on,
+                                                );
+                                              });
+                                            },
+                                          ),
+                                        FilterChip(
+                                          label: Text(
+                                            l10n.tierNotifyLabel,
+                                            style:
+                                                const TextStyle(fontSize: 12),
+                                          ),
+                                          selected: _tiers[i].notifyEnabled,
+                                          onSelected: (on) {
+                                            setState(() {
+                                              _tiers[i] = _tiers[i].copyWith(
+                                                notifyEnabled: on,
+                                              );
+                                            });
+                                          },
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                TextButton.icon(
+                                  onPressed: () => _addTierItem(),
+                                  icon: const Icon(CupertinoIcons.add, size: 16),
+                                  label: Text(l10n.addTierButton),
+                                ),
+                                if (_tiers.isNotEmpty &&
+                                    _subscriptionType != 'one_time' &&
+                                    _renewalMode == 'auto')
+                                  TextButton(
+                                    onPressed: () =>
+                                        _syncPrimaryDateFromTiersIfNeeded(
+                                      force: true,
+                                    ),
+                                    child: Text(l10n.tierSyncPrimaryDateAction),
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
                   // Dates Card
                   Card(
                     child: Padding(
                       padding: const EdgeInsets.all(16),
                       child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           _DatePickerRow(
                             label: l10n.startDateLabel,
@@ -704,38 +1123,76 @@ class _SubscriptionFormScreenState
                               _recomputeNextBillingIfAuto();
                             },
                           ),
-                          if (_subscriptionType != 'one_time')
-                            _DatePickerRow(
-                              label: l10n.nextBillingDateLabel,
-                              date: _nextBillingDate,
-                              trailingAction: _nextBillingManuallyEdited
-                                  ? TextButton(
-                                      onPressed: () {
-                                        _nextBillingManuallyEdited = false;
-                                        _recomputeNextBillingIfAuto();
-                                      },
-                                      child: Text(l10n.autoRecalculate),
-                                    )
-                                  : null,
-                              onPick: (d) => setState(() {
-                                _nextBillingManuallyEdited = true;
-                                _nextBillingDate = d;
-                              }),
+                          if (_hasTiers &&
+                              _tiers.isNotEmpty &&
+                              (_subscriptionType == 'one_time' ||
+                                  _renewalMode == 'manual')) ...[
+                            Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    CupertinoIcons.calendar_badge_plus,
+                                    size: 16,
+                                    color: AppTheme.appleBlue,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      l10n.datesManagedByTiersHint(
+                                        _collectCurrentTiers()
+                                            .where((t) => t.name.isNotEmpty)
+                                            .map(
+                                              (t) =>
+                                                  '${t.name} ${AppDatabase.formatDate(t.expiresAt)}',
+                                            )
+                                            .join(' → '),
+                                      ),
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
+                          ] else ...[
+                            if (_subscriptionType != 'one_time')
+                              _DatePickerRow(
+                                label: l10n.nextBillingDateLabel,
+                                date: _nextBillingDate,
+                                trailingAction: _nextBillingManuallyEdited
+                                    ? TextButton(
+                                        onPressed: () {
+                                          _nextBillingManuallyEdited = false;
+                                          _recomputeNextBillingIfAuto();
+                                        },
+                                        child: Text(l10n.autoRecalculate),
+                                      )
+                                    : null,
+                                onPick: (d) => setState(() {
+                                  _nextBillingManuallyEdited = true;
+                                  _nextBillingDate = d;
+                                }),
+                              ),
+                            if (_subscriptionType == 'one_time')
+                              _DatePickerRow(
+                                label: l10n.endDateLabel,
+                                date: _endDate,
+                                allowClear: true,
+                                onPick: (d) => setState(() => _endDate = d),
+                                onClear: () => setState(() => _endDate = null),
+                              ),
+                          ],
                           if (_subscriptionType == 'trial')
                             _DatePickerRow(
                               label: l10n.trialEndDateLabel,
                               date: _trialEndDate ??
                                   DateTime.now().add(const Duration(days: 7)),
                               onPick: (d) => setState(() => _trialEndDate = d),
-                            ),
-                          if (_subscriptionType == 'one_time')
-                            _DatePickerRow(
-                              label: l10n.endDateLabel,
-                              date: _endDate,
-                              allowClear: true,
-                              onPick: (d) => setState(() => _endDate = d),
-                              onClear: () => setState(() => _endDate = null),
                             ),
                         ],
                       ),
@@ -959,7 +1416,9 @@ class _SubscriptionFormScreenState
                       ),
                     ),
                   ),
-                ],
+                    ],
+                  ),
+                ),
               ),
             ),
     );
@@ -977,12 +1436,45 @@ class _SubscriptionFormScreenState
       isScrollControlled: true,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheetState) {
+          String compact(String s) =>
+              s.toLowerCase().replaceAll(RegExp(r'[\s_\-:：()（）]+'), '');
+          final qLower = query.trim().toLowerCase();
+          final qCompact = compact(query);
           final items = _presets.where((p) {
             if (selectedCat != null && p.category != selectedCat) return false;
-            if (query.trim().isEmpty) return true;
-            return p.name.toLowerCase().contains(query.toLowerCase()) ||
-                p.key.toLowerCase().contains(query.toLowerCase());
+            if (qLower.isEmpty) return true;
+            return p.name.toLowerCase().contains(qLower) ||
+                p.key.toLowerCase().contains(qLower) ||
+                (qCompact.isNotEmpty &&
+                    (compact(p.name).contains(qCompact) ||
+                        compact(p.key).contains(qCompact)));
           }).toList();
+          final presetCats = cats
+              .where(
+                (c) => _presets.any(
+                  (p) => p.category == c.id.replaceFirst('cat-', ''),
+                ),
+              )
+              .toList();
+          final catChips = <Widget>[
+            ChoiceChip(
+              label: Text(l10n.allFilter),
+              showCheckmark: false,
+              selected: selectedCat == null,
+              onSelected: (_) => setSheetState(() => selectedCat = null),
+            ),
+            for (final c in presetCats)
+              ChoiceChip(
+                label: Text(c.name),
+                showCheckmark: false,
+                selected: selectedCat == c.id.replaceFirst('cat-', ''),
+                onSelected: (_) => setSheetState(() {
+                  final key = c.id.replaceFirst('cat-', '');
+                  selectedCat = selectedCat == key ? null : key;
+                }),
+              ),
+          ];
+          final isWideSheet = MediaQuery.sizeOf(ctx).width >= 520;
           return DraggableScrollableSheet(
             expand: false,
             initialChildSize: 0.82,
@@ -998,39 +1490,29 @@ class _SubscriptionFormScreenState
                     onChanged: (v) => setSheetState(() => query = v),
                   ),
                 ),
-                SizedBox(
-                  height: 38,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
+                if (isWideSheet)
+                  Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: ChoiceChip(
-                          label: Text(l10n.allFilter),
-                          showCheckmark: false,
-                          selected: selectedCat == null,
-                          onSelected: (_) =>
-                              setSheetState(() => selectedCat = null),
-                        ),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: catChips,
                       ),
-                      for (final c in cats)
-                        Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: ChoiceChip(
-                            label: Text(c.name),
-                            showCheckmark: false,
-                            selected:
-                                selectedCat == c.id.replaceFirst('cat-', ''),
-                            onSelected: (_) => setSheetState(() {
-                              final key = c.id.replaceFirst('cat-', '');
-                              selectedCat = selectedCat == key ? null : key;
-                            }),
-                          ),
-                        ),
-                    ],
+                    ),
+                  )
+                else
+                  SizedBox(
+                    height: 38,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      itemCount: catChips.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 8),
+                      itemBuilder: (_, i) => catChips[i],
+                    ),
                   ),
-                ),
                 const SizedBox(height: 6),
                 Expanded(
                   child: GridView.builder(
@@ -1149,6 +1631,22 @@ class _SubscriptionFormScreenState
         BrandIconCache.defaultIconUrlForServiceUrl(
           cleanUrl.isEmpty ? null : cleanUrl,
         );
+    final validTiers = _hasTiers
+        ? _collectCurrentTiers()
+            .where((t) => t.name.trim().isNotEmpty)
+            .toList(growable: false)
+        : const <SubscriptionTier>[];
+    final tiersEncoded = SubscriptionTier.encodeList(validTiers);
+    final tierRes =
+        validTiers.isNotEmpty ? TierCalculator.resolve(validTiers) : null;
+    final effectiveNextBilling = _subscriptionType == 'one_time'
+        ? null
+        : (validTiers.isNotEmpty && _renewalMode == 'manual'
+            ? tierRes?.primaryNextDate
+            : (_nextBillingDate ?? tierRes?.primaryNextDate));
+    final effectiveEndDate = _subscriptionType == 'one_time'
+        ? (validTiers.isNotEmpty ? tierRes?.finalExpiresAt : _endDate)
+        : _endDate;
 
     await db.upsertSubscription(
       SubscriptionsCompanion(
@@ -1163,21 +1661,29 @@ class _SubscriptionFormScreenState
         status: const Value('active'),
         price: Value(price),
         renewalPrice: Value(
-          _subscriptionType == 'one_time' ? null : renewalPrice,
+          (_subscriptionType == 'one_time' || !_hasRenewalPrice)
+              ? null
+              : renewalPrice,
         ),
         voucherAmount: Value(
-          _subscriptionType == 'one_time' ? null : voucherAmount,
+          (_subscriptionType == 'one_time' || !_hasVoucher)
+              ? null
+              : voucherAmount,
         ),
         currency: Value(_currency),
         billingCycleUnit: Value(_cycleUnit),
         billingCycleCount: Value(count > 0 ? count : 1),
         startDate: Value(AppDatabase.formatDate(_startDate)),
         nextBillingDate: Value(
-          _subscriptionType == 'one_time' || _nextBillingDate == null
+          effectiveNextBilling == null
               ? null
-              : AppDatabase.formatDate(_nextBillingDate!),
+              : AppDatabase.formatDate(effectiveNextBilling),
         ),
-        endDate: Value(_endDate == null ? null : AppDatabase.formatDate(_endDate!)),
+        endDate: Value(
+          effectiveEndDate == null
+              ? null
+              : AppDatabase.formatDate(effectiveEndDate),
+        ),
         trialEndDate: Value(
           _subscriptionType == 'trial' && _trialEndDate != null
               ? AppDatabase.formatDate(_trialEndDate!)
@@ -1189,6 +1695,7 @@ class _SubscriptionFormScreenState
         myShareAmount: Value(myShare),
         sharedMembersJson:
             Value(_members.isEmpty ? null : jsonEncode(_members)),
+        tiersJson: Value(tiersEncoded),
         categoryId: Value(_categoryId),
         paymentMethodId: Value(_paymentMethodId),
         remindDaysBefore:

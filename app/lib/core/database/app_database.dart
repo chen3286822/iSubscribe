@@ -9,6 +9,7 @@ import 'package:uuid/uuid.dart';
 
 import '../domain/billing_calculator.dart';
 import '../domain/currency_converter.dart';
+import '../domain/tier_calculator.dart';
 import 'tables.dart';
 
 part 'app_database.g.dart';
@@ -39,7 +40,7 @@ class AppDatabase extends _$AppDatabase {
   static const Uuid _uuid = Uuid();
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -53,6 +54,16 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(subscriptions, subscriptions.renewalPrice);
             await m.addColumn(subscriptions, subscriptions.voucherAmount);
             await _seedCategoriesAndPayments(insertOnlyIfMissing: true);
+          }
+          if (from < 3) {
+            await m.addColumn(subscriptions, subscriptions.tiersJson);
+          }
+          if (from < 4) {
+            await _seedCategoriesAndPayments(insertOnlyIfMissing: true);
+          }
+          if (from < 5) {
+            await _seedCategoriesAndPayments(insertOnlyIfMissing: true);
+            await migrateLegacyDefaultCategories();
           }
         },
       );
@@ -103,6 +114,9 @@ class AppDatabase extends _$AppDatabase {
       ('cat-gaming', '游戏与加速', 'game', '#107C10', 8),
       ('cat-network', '服务器与域名', 'server', '#0EA5E9', 9),
       ('cat-telecom', '通讯与宽带', 'wifi', '#0284C7', 10),
+      ('cat-dining', '餐饮与快餐', 'dining', '#F97316', 11),
+      ('cat-fitness', '运动与健身', 'fitness', '#22C55E', 12),
+      ('cat-social', '社交与社区', 'social', '#3B82F6', 13),
       ('cat-other', '其他', 'folder', '#8E8E93', 99),
     ];
 
@@ -146,6 +160,93 @@ class AppDatabase extends _$AppDatabase {
         mode: mode,
       );
     }
+  }
+
+  /// Updates untouched v1 default category names & sort orders to the current defaults
+  /// without overwriting any categories customized by the user.
+  Future<void> migrateLegacyDefaultCategories() async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final legacyUpdates = <({
+      String id,
+      String legacyName,
+      int? legacySortOrder,
+      String newName,
+      String? newColor,
+      int newSortOrder,
+    })>[
+      (
+        id: 'cat-ai',
+        legacyName: 'AI 与效率',
+        legacySortOrder: null,
+        newName: 'AI 服务',
+        newColor: null,
+        newSortOrder: 1,
+      ),
+      (
+        id: 'cat-cloud',
+        legacyName: '云服务与存储',
+        legacySortOrder: null,
+        newName: '云存储与网盘',
+        newColor: null,
+        newSortOrder: 4,
+      ),
+      (
+        id: 'cat-entertainment',
+        legacyName: '影音娱乐',
+        legacySortOrder: null,
+        newName: '视频与流媒体',
+        newColor: null,
+        newSortOrder: 5,
+      ),
+      (
+        id: 'cat-shopping',
+        legacyName: '电商与生活会员',
+        legacySortOrder: 4,
+        newName: '电商与生活会员',
+        newColor: null,
+        newSortOrder: 7,
+      ),
+      (
+        id: 'cat-gaming',
+        legacyName: '游戏订阅',
+        legacySortOrder: null,
+        newName: '游戏与加速',
+        newColor: '#107C10',
+        newSortOrder: 8,
+      ),
+      (
+        id: 'cat-network',
+        legacyName: '网络与服务器',
+        legacySortOrder: null,
+        newName: '服务器与域名',
+        newColor: null,
+        newSortOrder: 9,
+      ),
+    ];
+
+    await transaction(() async {
+      for (final item in legacyUpdates) {
+        final query = update(categories)
+          ..where((t) {
+            final base = t.id.equals(item.id) & t.name.equals(item.legacyName);
+            if (item.legacySortOrder != null) {
+              return base & t.sortOrder.equals(item.legacySortOrder!);
+            }
+            return base;
+          });
+        await query.write(
+          CategoriesCompanion(
+            name: Value(item.newName),
+            color: item.newColor != null
+                ? Value(item.newColor!)
+                : const Value.absent(),
+            sortOrder: Value(item.newSortOrder),
+            updatedAtMs: Value(now),
+            isDirty: const Value(true),
+          ),
+        );
+      }
+    });
   }
 
   // --- Reactive Streams ---
@@ -405,6 +506,100 @@ class AppDatabase extends _$AppDatabase {
     });
   }
 
+  /// Renews a specific membership tier, defers lower tiers by the same calendar cycle,
+  /// records an immutable billing snapshot, and syncs primary dates.
+  Future<Subscription?> recordTierRenewal(
+    Subscription sub, {
+    required int tierIndex,
+    required String cycleUnit,
+    required int cycleCount,
+    required double actualAmount,
+    DateTime? billedDate,
+    String? notes,
+  }) async {
+    final tiers = SubscriptionTier.parseList(sub.tiersJson);
+    if (tiers.isEmpty || tierIndex < 0 || tierIndex >= tiers.length) {
+      await recordPayment(sub, billedDate: billedDate);
+      return (select(subscriptions)..where((t) => t.id.equals(sub.id)))
+          .getSingleOrNull();
+    }
+
+    final refDate = billedDate ?? DateTime.now();
+    final stepCount = cycleCount > 0 ? cycleCount : 1;
+    final updatedTiers = TierCalculator.renewTier(
+      tiers,
+      tierIndex: tierIndex,
+      cycleUnit: cycleUnit,
+      cycleCount: stepCount,
+      asOf: refDate,
+    );
+    final resolution = TierCalculator.resolve(updatedTiers, asOf: refDate);
+    final converter = await buildCurrencyConverter();
+
+    final double myShare;
+    if (!sub.isShared) {
+      myShare = actualAmount;
+    } else if (actualAmount <= 0) {
+      myShare = 0.0;
+    } else {
+      final total = sub.totalSeats > 0 ? sub.totalSeats : 1;
+      final mine = sub.mySeats > 0 ? sub.mySeats : 1;
+      myShare = actualAmount * (mine / total);
+    }
+
+    final unitTag = switch (cycleUnit) {
+      'day' => 'd',
+      'week' => 'w',
+      'year' => 'y',
+      _ => 'm',
+    };
+    final prefix = '[${tiers[tierIndex].name} +$stepCount$unitTag]';
+    final extraNote = notes?.trim();
+    final finalNote = (extraNote != null && extraNote.isNotEmpty)
+        ? '$prefix $extraNote'
+        : prefix;
+    final now = DateTime.now().millisecondsSinceEpoch;
+
+    await transaction(() async {
+      await into(billingRecords).insert(
+        BillingRecordsCompanion.insert(
+          id: _uuid.v4(),
+          subscriptionId: sub.id,
+          billedDate: formatDate(refDate),
+          amount: actualAmount,
+          myShareAmount: myShare,
+          currency: sub.currency,
+          rateToBase: Value(converter.rateToBase(sub.currency)),
+          paymentMethodId: Value(sub.paymentMethodId),
+          status: const Value('paid'),
+          notes: Value(finalNote),
+          createdAtMs: now,
+          updatedAtMs: now,
+          isDirty: const Value(true),
+        ),
+      );
+
+      await (update(subscriptions)..where((t) => t.id.equals(sub.id))).write(
+        SubscriptionsCompanion(
+          tiersJson: Value(SubscriptionTier.encodeList(updatedTiers)),
+          nextBillingDate: (sub.subscriptionType != 'one_time' &&
+                  resolution.primaryNextDate != null)
+              ? Value(formatDate(resolution.primaryNextDate!))
+              : const Value.absent(),
+          endDate: (sub.subscriptionType == 'one_time' &&
+                  resolution.finalExpiresAt != null)
+              ? Value(formatDate(resolution.finalExpiresAt!))
+              : const Value.absent(),
+          updatedAtMs: Value(now),
+          isDirty: const Value(true),
+        ),
+      );
+    });
+
+    return (select(subscriptions)..where((t) => t.id.equals(sub.id)))
+        .getSingleOrNull();
+  }
+
   Future<void> upsertBillingRecord(BillingRecordsCompanion entry) async {
     await into(billingRecords).insertOnConflictUpdate(entry);
   }
@@ -605,6 +800,7 @@ class AppDatabase extends _$AppDatabase {
       iconUrl: sub.iconUrl,
       url: sub.url,
       brandColor: sub.brandColor,
+      tiers: SubscriptionTier.parseList(sub.tiersJson),
     );
   }
 

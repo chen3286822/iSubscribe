@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isubscribe/core/database/app_database.dart';
+import 'package:isubscribe/core/domain/tier_calculator.dart';
 
 void main() {
   late AppDatabase db;
@@ -23,6 +24,9 @@ void main() {
     expect(cats.length, greaterThanOrEqualTo(10));
     expect(cats.any((c) => c.id == 'cat-security'), isTrue);
     expect(cats.any((c) => c.id == 'cat-tools'), isTrue);
+    expect(cats.any((c) => c.id == 'cat-dining'), isTrue);
+    expect(cats.any((c) => c.id == 'cat-fitness'), isTrue);
+    expect(cats.any((c) => c.id == 'cat-social'), isTrue);
     expect(methods.length, greaterThanOrEqualTo(6));
     expect(methods.any((m) => m.id == 'pm-apple-balance'), isTrue);
     expect(methods.any((m) => m.id == 'pm-voucher'), isTrue);
@@ -112,5 +116,114 @@ void main() {
     final dirtyAfterDelete = await db.getDirtySubscriptions();
     final tomb = dirtyAfterDelete.firstWhere((e) => e.id == 'sub-db-1');
     expect(tomb.deletedAtMs, isNotNull);
+  });
+
+  test('recordTierRenewal updates tiersJson, defers lower tier, and logs billing record', () async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final tiersJson = SubscriptionTier.encodeList([
+      SubscriptionTier(
+        name: 'SVIP',
+        expiresAt: DateTime(2027, 12, 18),
+        deferOnHigherRenew: true,
+        notifyEnabled: true,
+      ),
+      SubscriptionTier(
+        name: 'VIP',
+        expiresAt: DateTime(2028, 1, 16),
+        deferOnHigherRenew: true,
+        notifyEnabled: true,
+      ),
+    ]);
+
+    await db.upsertSubscription(
+      SubscriptionsCompanion.insert(
+        id: 'sub-txv-1',
+        name: '腾讯视频',
+        price: 228.0,
+        currency: const Value('CNY'),
+        billingCycleUnit: const Value('year'),
+        billingCycleCount: const Value(1),
+        renewalMode: const Value('manual'),
+        startDate: '2026-01-01',
+        nextBillingDate: const Value('2027-12-18'),
+        tiersJson: Value(tiersJson),
+        createdAtMs: now,
+        updatedAtMs: now,
+        isDirty: const Value(true),
+      ),
+    );
+
+    final sub = (await db.getAllNonDeletedSubscriptions())
+        .firstWhere((e) => e.id == 'sub-txv-1');
+
+    // Renew SVIP +1 year via joint bundle (0 CNY or custom split price)
+    final updated = await db.recordTierRenewal(
+      sub,
+      tierIndex: 0,
+      cycleUnit: 'year',
+      cycleCount: 1,
+      actualAmount: 0.0,
+      billedDate: DateTime(2026, 12, 6),
+      notes: '腾讯视频+JD联合年卡',
+    );
+
+    expect(updated, isNotNull);
+    expect(updated!.nextBillingDate, '2028-12-18');
+    expect(updated.isDirty, isTrue);
+    final updatedTiers = SubscriptionTier.parseList(updated.tiersJson);
+    expect(updatedTiers.length, 2);
+    expect(updatedTiers[0].expiresAt, DateTime(2028, 12, 18));
+    expect(updatedTiers[1].expiresAt, DateTime(2029, 1, 16));
+
+    final recs = await db.getAllNonDeletedBillingRecords();
+    final txvRec = recs.firstWhere((r) => r.subscriptionId == 'sub-txv-1');
+    expect(txvRec.amount, 0.0);
+    expect(txvRec.myShareAmount, 0.0);
+    expect(txvRec.notes, '[SVIP +1y] 腾讯视频+JD联合年卡');
+  });
+
+  test('migrateLegacyDefaultCategories renames v1 categories while preserving custom names', () async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final legacyRows = [
+      ('cat-entertainment', '影音娱乐', 'film', '#E50914', 1),
+      ('cat-ai', 'AI 与效率', 'sparkles', '#10A37F', 2),
+      ('cat-cloud', '云服务与存储', 'cloud', '#007AFF', 3),
+      ('cat-shopping', '我的买买买', 'bag', '#FF9500', 4),
+      ('cat-gaming', '游戏订阅', 'game', '#5856D6', 5),
+      ('cat-network', '网络与服务器', 'server', '#0EA5E9', 6),
+    ];
+    for (final row in legacyRows) {
+      await db.upsertCategory(
+        CategoriesCompanion.insert(
+          id: row.$1,
+          name: row.$2,
+          iconName: Value(row.$3),
+          color: Value(row.$4),
+          sortOrder: Value(row.$5),
+          createdAtMs: now,
+          updatedAtMs: now,
+          isDirty: const Value(false),
+        ),
+      );
+    }
+
+    await db.migrateLegacyDefaultCategories();
+
+    final cats = await db.getAllNonDeletedCategories();
+    final byId = {for (final c in cats) c.id: c};
+
+    expect(byId['cat-entertainment']?.name, '视频与流媒体');
+    expect(byId['cat-entertainment']?.sortOrder, 5);
+    expect(byId['cat-ai']?.name, 'AI 服务');
+    expect(byId['cat-ai']?.sortOrder, 1);
+    expect(byId['cat-cloud']?.name, '云存储与网盘');
+    expect(byId['cat-cloud']?.sortOrder, 4);
+    expect(byId['cat-gaming']?.name, '游戏与加速');
+    expect(byId['cat-gaming']?.sortOrder, 8);
+    expect(byId['cat-network']?.name, '服务器与域名');
+    expect(byId['cat-network']?.sortOrder, 9);
+    // User-customized name must not be overwritten.
+    expect(byId['cat-shopping']?.name, '我的买买买');
+    expect(byId['cat-shopping']?.sortOrder, 4);
   });
 }

@@ -52,6 +52,10 @@ IconData iconForName(String name) {
       return CupertinoIcons.wifi;
     case 'fitness':
       return Icons.fitness_center;
+    case 'dining':
+      return Icons.fastfood_rounded;
+    case 'social':
+      return CupertinoIcons.chat_bubble_2_fill;
     case 'folder':
       return CupertinoIcons.folder;
     default:

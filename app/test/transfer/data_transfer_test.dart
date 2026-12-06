@@ -21,6 +21,9 @@ void main() {
         mySeats: const Value(1),
         startDate: '2026-01-01',
         nextBillingDate: const Value('2026-12-20'),
+        tiersJson: const Value(
+          '[{"name":"SVIP","expires_at":"2027-12-18","defer_on_higher_renew":true,"notify_enabled":true}]',
+        ),
         notes: const Value('4K, 车友AA'),
         createdAtMs: now,
         updatedAtMs: now,
@@ -41,6 +44,7 @@ void main() {
     expect(subsFromJson.first.name, 'Netflix 家庭车');
     expect(subsFromJson.first.isShared, isTrue);
     expect(subsFromJson.first.notes, '4K, 车友AA');
+    expect(subsFromJson.first.tiersJson, contains('SVIP'));
 
     final csvDb = AppDatabase(NativeDatabase.memory());
     final importedCsvCount =
@@ -49,6 +53,7 @@ void main() {
     final subsFromCsv = await csvDb.getAllNonDeletedSubscriptions();
     expect(subsFromCsv.first.name, 'Netflix 家庭车');
     expect(subsFromCsv.first.currency, 'HKD');
+    expect(subsFromCsv.first.tiersJson, contains('SVIP'));
 
     await targetDb.close();
     await csvDb.close();

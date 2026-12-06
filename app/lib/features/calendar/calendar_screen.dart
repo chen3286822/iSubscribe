@@ -57,8 +57,11 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     final selectedKey =
         DateTime(_selectedDay.year, _selectedDay.month, _selectedDay.day);
     final dayEvents = grouped[selectedKey] ?? const [];
-    final dayTotal =
-        dayEvents.fold<double>(0.0, (sum, e) => sum + e.amountInBase);
+    final hasBillableEvents =
+        dayEvents.any((e) => e.countsTowardsBillingTotal);
+    final dayTotal = dayEvents
+        .where((e) => e.countsTowardsBillingTotal)
+        .fold<double>(0.0, (sum, e) => sum + e.amountInBase);
 
     return Scaffold(
       appBar: AppBar(
@@ -166,7 +169,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                     .titleMedium
                     ?.copyWith(fontWeight: FontWeight.w700),
               ),
-              if (dayEvents.isNotEmpty)
+              if (hasBillableEvents)
                 Text(
                   '${l10n.selectedDayTotal}: ${masked ? '••••' : '$baseSym${dayTotal.toStringAsFixed(2)}'}',
                   style: const TextStyle(
@@ -197,21 +200,58 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                       iconUrl: e.subscription.iconUrl,
                       serviceUrl: e.subscription.url,
                     ),
-                    title: Text(
-                      e.subscription.name,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    title: Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            e.subscription.name,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (e.tierName != null) ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppTheme.appleOrange.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(7),
+                            ),
+                            child: Text(
+                              e.tierName!,
+                              style: const TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                                color: AppTheme.appleOrange,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                     subtitle: Text(
-                      e.isTrialEnd
-                          ? l10n.trialEndingBadge
-                          : (e.subscription.renewalMode == 'auto'
-                              ? l10n.autoRenew
-                              : l10n.manualRenew),
+                      e.tierName != null
+                          ? (e.nextTierName != null
+                              ? l10n.tierDowngradeSubtitle(
+                                  e.tierName!,
+                                  e.nextTierName!,
+                                )
+                              : l10n.tierFinalExpirySubtitle(e.tierName!))
+                          : (e.isTrialEnd
+                              ? l10n.trialEndingBadge
+                              : (e.subscription.renewalMode == 'auto'
+                                  ? l10n.autoRenew
+                                  : l10n.manualRenew)),
                     ),
                     trailing: Text(
                       masked
                           ? '••••'
-                          : '$origSym${e.amountInOriginal.toStringAsFixed(2)}',
+                          : (!e.countsTowardsBillingTotal && e.tierName != null)
+                              ? '—'
+                              : '$origSym${e.amountInOriginal.toStringAsFixed(2)}',
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                     onTap: () =>

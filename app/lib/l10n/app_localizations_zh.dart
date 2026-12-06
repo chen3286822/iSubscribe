@@ -86,10 +86,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get manualRenew => '手动续费';
 
   @override
-  String get oneTimeBuyout => '买断制';
+  String get oneTimeBuyout => '买断 / 囤卡';
 
   @override
-  String get recurringSub => '循环订阅';
+  String get recurringSub => '周期订阅';
 
   @override
   String get trialSub => '试用期';
@@ -136,7 +136,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get noSubscriptionsDesc =>
-      '点击下方按钮，从 50+ 常见服务模板或自定义添加你的第一条订阅（纯离线即可使用）。';
+      '点击下方按钮，从 80+ 常见服务模板或自定义添加你的第一条订阅（纯离线即可使用）。';
 
   @override
   String get choosePreset => '从预设模板选择';
@@ -837,5 +837,164 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String draftPendingBadge(int count) {
     return '$count 条待确认';
+  }
+
+  @override
+  String get multiTierToggleTitle => '多等级会员 / 顺延队列';
+
+  @override
+  String get multiTierToggleSubtitle =>
+      '适用于含包含关系的会员（如 SVIP 含 VIP），续费高等级时自动顺延低等级';
+
+  @override
+  String get multiTierOrderHint => '按权益从高到低排列（最上方优先生效），高等级到期后自动接力下一级';
+
+  @override
+  String get addTierButton => '添加等级';
+
+  @override
+  String get tierNameLabel => '等级名称（如 SVIP）';
+
+  @override
+  String get tierExpiresAtLabel => '到期日';
+
+  @override
+  String get tierDeferOnHigherLabel => '高等级续费时自动顺延';
+
+  @override
+  String get tierNotifyLabel => '到期/降级提醒';
+
+  @override
+  String get tierQuickPresetsLabel => '快捷等级：';
+
+  @override
+  String get tierMoveUpTooltip => '上移（提高优先级）';
+
+  @override
+  String get tierMoveDownTooltip => '下移（降低优先级）';
+
+  @override
+  String get tierTimelineTitle => '会员等级时间轴';
+
+  @override
+  String get tierRenewAction => '续费 / 记一笔';
+
+  @override
+  String get tierStateActive => '生效中';
+
+  @override
+  String tierStateQueuedDays(int days) {
+    return '顺延接力 +$days天';
+  }
+
+  @override
+  String get tierStateCovered => '已被更高等级覆盖';
+
+  @override
+  String get tierStateExpired => '已过期';
+
+  @override
+  String tierActiveBadge(String tier) {
+    return '当前：$tier';
+  }
+
+  @override
+  String tierDowngradeSubtitle(String tier, String nextTier) {
+    return '$tier 到期 → 将降级为 $nextTier';
+  }
+
+  @override
+  String tierFinalExpirySubtitle(String tier) {
+    return '$tier 到期（全部权益结束）';
+  }
+
+  @override
+  String tierListSummaryTwo(
+    String activeTier,
+    String activeDate,
+    String nextTier,
+    String nextDate,
+  ) {
+    return '$activeTier 至 $activeDate · 接力 $nextTier 至 $nextDate';
+  }
+
+  @override
+  String tierListSummaryMany(
+    String activeTier,
+    String activeDate,
+    int count,
+    String finalDate,
+  ) {
+    return '$activeTier 至 $activeDate · 共 $count 级 · 最终至 $finalDate';
+  }
+
+  @override
+  String get tierRenewSheetTitle => '续费 / 延长会员时长';
+
+  @override
+  String get tierRenewSelectTier => '选择续费等级';
+
+  @override
+  String get tierRenewDuration => '延长周期';
+
+  @override
+  String get tierRenewCustomDays => '自定义天数';
+
+  @override
+  String get tierRenewActualAmount => '本次实付金额';
+
+  @override
+  String get tierRenewActualAmountHint => '活动赠送或联合会员分摊可填 0';
+
+  @override
+  String get tierRenewNoteHint => '备注（如：腾讯视频+京东PLUS联合年卡）';
+
+  @override
+  String get tierRenewPreviewTitle => '顺延结果预览';
+
+  @override
+  String get tierRenewDeferredTag => '自动顺延';
+
+  @override
+  String get tierRenewConfirm => '确认续费并记账';
+
+  @override
+  String get tierRenewSuccessSnack => '已更新会员时长并记录流水';
+
+  @override
+  String get tierDuration1Month => '+1 个月';
+
+  @override
+  String get tierDuration3Months => '+3 个月';
+
+  @override
+  String get tierDuration1Year => '+1 年';
+
+  @override
+  String get tierDurationCustom => '自定义天数';
+
+  @override
+  String tierDaysRemaining(int days) {
+    return '剩 $days 天';
+  }
+
+  @override
+  String get tierSyncPrimaryDateAction => '同步为主到期日';
+
+  @override
+  String get enableRenewalPriceSwitch => '首期特价 / 续费调价';
+
+  @override
+  String get enableVoucherSwitch => '每期代金券 / 抵扣';
+
+  @override
+  String get oneTimePrepaidHint => '适用于买断或联合会员囤卡：不计入月均固定支出，仅跟踪到期与续期记录';
+
+  @override
+  String get multiTierCycleHint => '已开启多等级：此处周期仅用于折算月均支出，到期节点由下方等级队列托管';
+
+  @override
+  String datesManagedByTiersHint(String summary) {
+    return '到期与降级节点已由上方等级队列托管：$summary';
   }
 }

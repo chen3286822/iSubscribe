@@ -8,6 +8,7 @@ import 'package:timezone/timezone.dart' as tz;
 import '../database/app_database.dart';
 import '../domain/billing_calculator.dart';
 import '../domain/currency_converter.dart';
+import '../domain/tier_calculator.dart';
 
 class NotificationService {
   NotificationService._();
@@ -65,6 +66,79 @@ class NotificationService {
         final snap = AppDatabase.toSubscriptionSnapshot(sub);
         final effective = BillingCalculator.effectiveAmount(snap, useMyShare: true);
         final sym = CurrencyConverter.symbolFor(sub.currency);
+
+        if (snap.tiers.isNotEmpty) {
+          if (sub.trialEndDate != null) {
+            final trialDate = AppDatabase.parseDate(sub.trialEndDate);
+            if (trialDate != null) {
+              for (final daysBefore in remindDays) {
+                final fireDate = DateTime(
+                  trialDate.year,
+                  trialDate.month,
+                  trialDate.day - daysBefore,
+                  9,
+                  0,
+                );
+                if (!fireDate.isAfter(now)) continue;
+                await _plugin.zonedSchedule(
+                  id: notifId++,
+                  title: '试用期即将结束：${sub.name}',
+                  body:
+                      '$daysBefore 天后到期（$sym${effective.toStringAsFixed(2)} ${sub.currency}）',
+                  scheduledDate: tz.TZDateTime.from(fireDate, tz.local),
+                  notificationDetails: const NotificationDetails(
+                    iOS: DarwinNotificationDetails(),
+                    macOS: DarwinNotificationDetails(),
+                    windows: WindowsNotificationDetails(),
+                  ),
+                  androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+                );
+                if (notifId > 500) return;
+              }
+            }
+          }
+
+          final resolution = TierCalculator.resolve(snap.tiers, asOf: now);
+          for (final entry in resolution.entries) {
+            if ((entry.state != TierState.active &&
+                    entry.state != TierState.queued) ||
+                !entry.tier.notifyEnabled) {
+              continue;
+            }
+            final targetDate = entry.tier.expiresAt;
+            final nextTier = resolution.nextTierAfter(entry.index)?.tier.name;
+            for (final daysBefore in remindDays) {
+              final fireDate = DateTime(
+                targetDate.year,
+                targetDate.month,
+                targetDate.day - daysBefore,
+                9,
+                0,
+              );
+              if (!fireDate.isAfter(now)) continue;
+              final title = nextTier != null
+                  ? '会员降级提醒：${sub.name} (${entry.tier.name})'
+                  : '会员到期提醒：${sub.name} (${entry.tier.name})';
+              final body = nextTier != null
+                  ? '$daysBefore 天后到期，将降级为 $nextTier'
+                  : '$daysBefore 天后全部权益到期';
+              await _plugin.zonedSchedule(
+                id: notifId++,
+                title: title,
+                body: body,
+                scheduledDate: tz.TZDateTime.from(fireDate, tz.local),
+                notificationDetails: const NotificationDetails(
+                  iOS: DarwinNotificationDetails(),
+                  macOS: DarwinNotificationDetails(),
+                  windows: WindowsNotificationDetails(),
+                ),
+                androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+              );
+              if (notifId > 500) return;
+            }
+          }
+          continue;
+        }
 
         final targetDate = sub.trialEndDate != null
             ? AppDatabase.parseDate(sub.trialEndDate)

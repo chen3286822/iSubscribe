@@ -84,7 +84,7 @@ class DataTransferService {
     final subs = await db.getAllNonDeletedSubscriptions();
     final buf = StringBuffer();
     buf.writeln(
-      'name,price,renewal_price,voucher_amount,currency,subscription_type,renewal_mode,status,billing_cycle_unit,billing_cycle_count,start_date,next_billing_date,is_shared,total_seats,my_seats,my_share_amount,url,icon_url,notes',
+      'name,price,renewal_price,voucher_amount,currency,subscription_type,renewal_mode,status,billing_cycle_unit,billing_cycle_count,start_date,next_billing_date,is_shared,total_seats,my_seats,my_share_amount,url,icon_url,tiers_json,notes',
     );
     for (final s in subs) {
       final row = [
@@ -106,6 +106,7 @@ class DataTransferService {
         s.myShareAmount?.toString() ?? '',
         s.url ?? '',
         s.iconUrl ?? '',
+        s.tiersJson ?? '',
         s.notes ?? '',
       ].map(_csvEscape).join(',');
       buf.writeln(row);
@@ -162,6 +163,7 @@ class DataTransferService {
         final myShare = double.tryParse(cell('my_share_amount'));
         final url = cell('url');
         final iconUrl = cell('icon_url');
+        final tiersJson = cell('tiers_json');
         final notes = cell('notes');
 
         await db.into(db.subscriptions).insert(
@@ -184,6 +186,7 @@ class DataTransferService {
                 totalSeats: Value(totalSeats),
                 mySeats: Value(mySeats),
                 myShareAmount: Value(myShare),
+                tiersJson: Value(tiersJson.isEmpty ? null : tiersJson),
                 url: Value(url.isEmpty ? null : url),
                 iconUrl: Value(iconUrl.isEmpty ? null : iconUrl),
                 notes: Value(notes.isEmpty ? null : notes),

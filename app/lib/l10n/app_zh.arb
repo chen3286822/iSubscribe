@@ -34,8 +34,8 @@
   "trialEndingBadge": "试用期预警",
   "autoRenew": "自动续费",
   "manualRenew": "手动续费",
-  "oneTimeBuyout": "买断制",
-  "recurringSub": "循环订阅",
+  "oneTimeBuyout": "买断 / 囤卡",
+  "recurringSub": "周期订阅",
   "trialSub": "试用期",
   "dueToday": "今天到期",
   "dueInDays": "{days} 天后",
@@ -59,7 +59,7 @@
   "statusCancelled": "已取消",
   "statusExpired": "已过期",
   "noSubscriptionsYet": "还没有订阅记录",
-  "noSubscriptionsDesc": "点击下方按钮，从 50+ 常见服务模板或自定义添加你的第一条订阅（纯离线即可使用）。",
+  "noSubscriptionsDesc": "点击下方按钮，从 80+ 常见服务模板或自定义添加你的第一条订阅（纯离线即可使用）。",
   "choosePreset": "从预设模板选择",
   "customCreate": "自定义创建",
   "allPresets": "全部模板",
@@ -341,6 +341,97 @@
   "@draftPendingBadge": {
     "placeholders": {
       "count": { "type": "int" }
+    }
+  },
+  "multiTierToggleTitle": "多等级会员 / 顺延队列",
+  "multiTierToggleSubtitle": "适用于含包含关系的会员（如 SVIP 含 VIP），续费高等级时自动顺延低等级",
+  "multiTierOrderHint": "按权益从高到低排列（最上方优先生效），高等级到期后自动接力下一级",
+  "addTierButton": "添加等级",
+  "tierNameLabel": "等级名称（如 SVIP）",
+  "tierExpiresAtLabel": "到期日",
+  "tierDeferOnHigherLabel": "高等级续费时自动顺延",
+  "tierNotifyLabel": "到期/降级提醒",
+  "tierQuickPresetsLabel": "快捷等级：",
+  "tierMoveUpTooltip": "上移（提高优先级）",
+  "tierMoveDownTooltip": "下移（降低优先级）",
+  "tierTimelineTitle": "会员等级时间轴",
+  "tierRenewAction": "续费 / 记一笔",
+  "tierStateActive": "生效中",
+  "tierStateQueuedDays": "顺延接力 +{days}天",
+  "@tierStateQueuedDays": {
+    "placeholders": {
+      "days": { "type": "int" }
+    }
+  },
+  "tierStateCovered": "已被更高等级覆盖",
+  "tierStateExpired": "已过期",
+  "tierActiveBadge": "当前：{tier}",
+  "@tierActiveBadge": {
+    "placeholders": {
+      "tier": { "type": "String" }
+    }
+  },
+  "tierDowngradeSubtitle": "{tier} 到期 → 将降级为 {nextTier}",
+  "@tierDowngradeSubtitle": {
+    "placeholders": {
+      "tier": { "type": "String" },
+      "nextTier": { "type": "String" }
+    }
+  },
+  "tierFinalExpirySubtitle": "{tier} 到期（全部权益结束）",
+  "@tierFinalExpirySubtitle": {
+    "placeholders": {
+      "tier": { "type": "String" }
+    }
+  },
+  "tierListSummaryTwo": "{activeTier} 至 {activeDate} · 接力 {nextTier} 至 {nextDate}",
+  "@tierListSummaryTwo": {
+    "placeholders": {
+      "activeTier": { "type": "String" },
+      "activeDate": { "type": "String" },
+      "nextTier": { "type": "String" },
+      "nextDate": { "type": "String" }
+    }
+  },
+  "tierListSummaryMany": "{activeTier} 至 {activeDate} · 共 {count} 级 · 最终至 {finalDate}",
+  "@tierListSummaryMany": {
+    "placeholders": {
+      "activeTier": { "type": "String" },
+      "activeDate": { "type": "String" },
+      "count": { "type": "int" },
+      "finalDate": { "type": "String" }
+    }
+  },
+  "tierRenewSheetTitle": "续费 / 延长会员时长",
+  "tierRenewSelectTier": "选择续费等级",
+  "tierRenewDuration": "延长周期",
+  "tierRenewCustomDays": "自定义天数",
+  "tierRenewActualAmount": "本次实付金额",
+  "tierRenewActualAmountHint": "活动赠送或联合会员分摊可填 0",
+  "tierRenewNoteHint": "备注（如：腾讯视频+京东PLUS联合年卡）",
+  "tierRenewPreviewTitle": "顺延结果预览",
+  "tierRenewDeferredTag": "自动顺延",
+  "tierRenewConfirm": "确认续费并记账",
+  "tierRenewSuccessSnack": "已更新会员时长并记录流水",
+  "tierDuration1Month": "+1 个月",
+  "tierDuration3Months": "+3 个月",
+  "tierDuration1Year": "+1 年",
+  "tierDurationCustom": "自定义天数",
+  "tierDaysRemaining": "剩 {days} 天",
+  "@tierDaysRemaining": {
+    "placeholders": {
+      "days": { "type": "int" }
+    }
+  },
+  "tierSyncPrimaryDateAction": "同步为主到期日",
+  "enableRenewalPriceSwitch": "首期特价 / 续费调价",
+  "enableVoucherSwitch": "每期代金券 / 抵扣",
+  "oneTimePrepaidHint": "适用于买断或联合会员囤卡：不计入月均固定支出，仅跟踪到期与续期记录",
+  "multiTierCycleHint": "已开启多等级：此处周期仅用于折算月均支出，到期节点由下方等级队列托管",
+  "datesManagedByTiersHint": "到期与降级节点已由上方等级队列托管：{summary}",
+  "@datesManagedByTiersHint": {
+    "placeholders": {
+      "summary": { "type": "String" }
     }
   }
 }

@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/database/app_database.dart';
 import '../../core/domain/billing_calculator.dart';
 import '../../core/domain/currency_converter.dart';
+import '../../core/domain/tier_calculator.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/security/app_lock_service.dart';
 import '../../core/theme/app_theme.dart';
@@ -189,6 +190,38 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
                     );
                     final origSym = CurrencyConverter.symbolFor(s.currency);
                     final cycleText = _cycleSuffix(l10n, s);
+                    final tierRes = snap.tiers.isNotEmpty
+                        ? TierCalculator.resolve(snap.tiers)
+                        : null;
+                    final activeTier = tierRes?.activeEntry;
+                    final String subtitleDateText;
+                    if (tierRes != null && activeTier != null) {
+                      final activeDate =
+                          AppDatabase.formatDate(activeTier.tier.expiresAt);
+                      if (tierRes.queuedEntries.length == 1) {
+                        final q = tierRes.queuedEntries.first;
+                        subtitleDateText = l10n.tierListSummaryTwo(
+                          activeTier.tier.name,
+                          activeDate,
+                          q.tier.name,
+                          AppDatabase.formatDate(q.tier.expiresAt),
+                        );
+                      } else if (tierRes.queuedEntries.length > 1 &&
+                          tierRes.finalExpiresAt != null) {
+                        subtitleDateText = l10n.tierListSummaryMany(
+                          activeTier.tier.name,
+                          activeDate,
+                          tierRes.entries.length,
+                          AppDatabase.formatDate(tierRes.finalExpiresAt!),
+                        );
+                      } else {
+                        subtitleDateText =
+                            '${activeTier.tier.name} · $activeDate';
+                      }
+                    } else {
+                      subtitleDateText =
+                          s.nextBillingDate ?? s.endDate ?? s.startDate;
+                    }
 
                     return Card(
                       child: ListTile(
@@ -213,6 +246,13 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
+                            if (activeTier != null) ...[
+                              const SizedBox(width: 6),
+                              _TagBadge(
+                                text: activeTier.tier.name,
+                                color: AppTheme.appleOrange,
+                              ),
+                            ],
                             if (s.subscriptionType == 'trial') ...[
                               const SizedBox(width: 6),
                               _TagBadge(
@@ -255,7 +295,7 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
                           ],
                         ),
                         subtitle: Text(
-                          '${s.nextBillingDate ?? s.endDate ?? s.startDate}'
+                          '$subtitleDateText'
                           '${s.isShared ? ' · ${l10n.carpoolSeatsInfo(s.mySeats, s.totalSeats)}' : ''}',
                         ),
                         trailing: Column(

@@ -28,6 +28,7 @@ class Subscriptions extends Table {
   IntColumn get mySeats => integer().withDefault(const Constant(1))();
   RealColumn get myShareAmount => real().nullable()();
   TextColumn get sharedMembersJson => text().nullable()();
+  TextColumn get tiersJson => text().nullable()();
   TextColumn get categoryId => text().nullable()();
   TextColumn get paymentMethodId => text().nullable()();
   TextColumn get remindDaysBefore =>

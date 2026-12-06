@@ -109,7 +109,7 @@ class WidgetSnapshotService {
       useMyShare: useMyShare,
     );
     final remainingThisMonth = monthEvents
-        .where((e) => !e.isTrialEnd)
+        .where((e) => !e.isTrialEnd && e.countsTowardsBillingTotal)
         .fold<double>(0.0, (sum, e) => sum + e.amountInBase);
 
     final upcomingEvents = BillingCalculator.projectEventsInRange(
@@ -124,14 +124,20 @@ class WidgetSnapshotService {
     final upcomingItems = <WidgetUpcomingItem>[];
     for (final ev in upcomingEvents) {
       final dateStr = AppDatabase.formatDate(ev.date);
-      final dedupeKey = '${ev.subscription.id}:$dateStr';
+      final dedupeKey = '${ev.subscription.id}:${ev.tierName ?? ''}:$dateStr';
       if (!seenKeys.add(dedupeKey)) continue;
       final sym = CurrencyConverter.symbolFor(ev.subscription.currency);
+      final displayName = ev.tierName != null
+          ? '${ev.subscription.name} · ${ev.tierName}'
+          : ev.subscription.name;
+      final formattedAmount = (!ev.countsTowardsBillingTotal && ev.tierName != null)
+          ? (ev.nextTierName != null ? '→ ${ev.nextTierName}' : '—')
+          : '$sym${ev.amountInOriginal.toStringAsFixed(2)}';
       upcomingItems.add(
         WidgetUpcomingItem(
-          name: ev.subscription.name,
+          name: displayName,
           brandColor: ev.subscription.brandColor,
-          formattedAmount: '$sym${ev.amountInOriginal.toStringAsFixed(2)}',
+          formattedAmount: formattedAmount,
           dueDate: dateStr,
           daysUntilDue: ev.date.difference(today).inDays,
           isTrial: ev.isTrialEnd,

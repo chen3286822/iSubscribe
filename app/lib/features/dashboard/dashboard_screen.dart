@@ -13,6 +13,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/theme/brand_icon_helper.dart';
 import '../../l10n/app_localizations.dart';
 import '../../sync/sync_controller.dart';
+import '../subscriptions/tier_renewal_sheet.dart';
 
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
@@ -249,6 +250,28 @@ class DashboardScreen extends ConsumerWidget {
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
+                            if (event.tierName != null) ...[
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.appleOrange
+                                      .withValues(alpha: 0.16),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  event.tierName!,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppTheme.appleOrange,
+                                  ),
+                                ),
+                              ),
+                            ],
                             if (event.isTrialEnd) ...[
                               const SizedBox(width: 8),
                               Container(
@@ -274,10 +297,12 @@ class DashboardScreen extends ConsumerWidget {
                           ],
                         ),
                         subtitle: Text(
-                          '$dueLabel · ${event.subscription.renewalMode == 'auto' ? l10n.autoRenew : l10n.manualRenew}'
-                          '${event.subscription.isShared ? ' · AA' : ''}'
-                          '${(event.subscription.voucherAmount ?? 0) > 0 ? ' · ${l10n.voucherDeductedBadge('$origSym${event.subscription.voucherAmount!.toStringAsFixed(0)}')}' : ''}'
-                          '${event.subscription.renewalPrice != null ? ' · ${l10n.nextRenewalPriceBadge('$origSym${event.subscription.renewalPrice!.toStringAsFixed(0)}')}' : ''}',
+                          event.tierName != null
+                              ? '$dueLabel · ${event.nextTierName != null ? l10n.tierDowngradeSubtitle(event.tierName!, event.nextTierName!) : l10n.tierFinalExpirySubtitle(event.tierName!)}'
+                              : '$dueLabel · ${event.subscription.renewalMode == 'auto' ? l10n.autoRenew : l10n.manualRenew}'
+                                  '${event.subscription.isShared ? ' · AA' : ''}'
+                                  '${(event.subscription.voucherAmount ?? 0) > 0 ? ' · ${l10n.voucherDeductedBadge('$origSym${event.subscription.voucherAmount!.toStringAsFixed(0)}')}' : ''}'
+                                  '${event.subscription.renewalPrice != null ? ' · ${l10n.nextRenewalPriceBadge('$origSym${event.subscription.renewalPrice!.toStringAsFixed(0)}')}' : ''}',
                         ),
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -289,13 +314,17 @@ class DashboardScreen extends ConsumerWidget {
                                 Text(
                                   security.privacyMasked
                                       ? '••••'
-                                      : '$origSym${event.amountInOriginal.toStringAsFixed(2)}',
+                                      : (!event.countsTowardsBillingTotal &&
+                                              event.tierName != null)
+                                          ? '—'
+                                          : '$origSym${event.amountInOriginal.toStringAsFixed(2)}',
                                   style: const TextStyle(
                                     fontWeight: FontWeight.w700,
                                     fontSize: 15,
                                   ),
                                 ),
-                                if (event.subscription.currency !=
+                                if (event.countsTowardsBillingTotal &&
+                                    event.subscription.currency !=
                                         converter.baseCurrency &&
                                     !security.privacyMasked)
                                   Text(
@@ -317,6 +346,22 @@ class DashboardScreen extends ConsumerWidget {
                                 color: AppTheme.appleBlue,
                               ),
                               onPressed: () async {
+                                if (subModel.tiersJson != null &&
+                                    subModel.tiersJson!.isNotEmpty) {
+                                  final renewed = await showTierRenewalSheet(
+                                    context,
+                                    ref,
+                                    subModel,
+                                  );
+                                  if (renewed && context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(l10n.tierRenewSuccessSnack),
+                                      ),
+                                    );
+                                  }
+                                  return;
+                                }
                                 final db = ref.read(appDatabaseProvider);
                                 await db.recordPayment(
                                   subModel,
