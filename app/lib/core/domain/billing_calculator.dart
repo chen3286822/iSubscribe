@@ -1,0 +1,289 @@
+import 'dart:math' as math;
+
+import 'currency_converter.dart';
+
+/// Pure Dart representation of a subscription for financial & schedule calculations.
+class SubscriptionSnapshot {
+  const SubscriptionSnapshot({
+    required this.id,
+    required this.name,
+    required this.subscriptionType,
+    required this.renewalMode,
+    required this.status,
+    required this.price,
+    required this.currency,
+    required this.billingCycleUnit,
+    required this.billingCycleCount,
+    required this.startDate,
+    this.nextBillingDate,
+    this.endDate,
+    this.trialEndDate,
+    this.trialPrice,
+    this.isShared = false,
+    this.totalSeats = 1,
+    this.mySeats = 1,
+    this.myShareAmount,
+    this.categoryId,
+    this.paymentMethodId,
+    this.iconName = 'credit_card',
+    this.brandColor = '#007AFF',
+  });
+
+  final String id;
+  final String name;
+  final String subscriptionType; // recurring | trial | one_time
+  final String renewalMode; // auto | manual
+  final String status; // active | paused | cancelled | expired
+  final double price;
+  final String currency;
+  final String billingCycleUnit; // day | week | month | year | once
+  final int billingCycleCount;
+  final DateTime startDate;
+  final DateTime? nextBillingDate;
+  final DateTime? endDate;
+  final DateTime? trialEndDate;
+  final double? trialPrice;
+  final bool isShared;
+  final int totalSeats;
+  final int mySeats;
+  final double? myShareAmount;
+  final String? categoryId;
+  final String? paymentMethodId;
+  final String iconName;
+  final String brandColor;
+}
+
+class BillingSnapshotDraft {
+  const BillingSnapshotDraft({
+    required this.subscriptionId,
+    required this.billedDate,
+    required this.amount,
+    required this.myShareAmount,
+    required this.currency,
+    required this.rateToBase,
+    this.paymentMethodId,
+  });
+
+  final String subscriptionId;
+  final DateTime billedDate;
+  final double amount;
+  final double myShareAmount;
+  final String currency;
+  final double rateToBase;
+  final String? paymentMethodId;
+}
+
+class ProjectedRenewalEvent {
+  const ProjectedRenewalEvent({
+    required this.subscription,
+    required this.date,
+    required this.isTrialEnd,
+    required this.amountInOriginal,
+    required this.amountInBase,
+  });
+
+  final SubscriptionSnapshot subscription;
+  final DateTime date;
+  final bool isTrialEnd;
+  final double amountInOriginal;
+  final double amountInBase;
+}
+
+/// Pure Dart financial calculator: cycle normalization, AA split, buyout amortization,
+/// date advancement, and billing record snapshot builder.
+class BillingCalculator {
+  const BillingCalculator._();
+
+  static const double daysPerMonth = 365.25 / 12.0;
+
+  /// Effective amount in original currency (either personal AA share or full bill).
+  static double effectiveAmount(SubscriptionSnapshot sub, {bool useMyShare = true}) {
+    if (!useMyShare || !sub.isShared) {
+      return sub.price;
+    }
+    if (sub.myShareAmount != null) {
+      return sub.myShareAmount!;
+    }
+    final total = sub.totalSeats > 0 ? sub.totalSeats : 1;
+    final mine = sub.mySeats > 0 ? sub.mySeats : 1;
+    return sub.price * (mine / total);
+  }
+
+  /// Normalizes a subscription's recurring cost into a monthly equivalent in original currency.
+  /// Returns 0 for non-active or one-time buyout subscriptions.
+  static double monthlyEquivalentOriginal(
+    SubscriptionSnapshot sub, {
+    bool useMyShare = true,
+  }) {
+    if (sub.status != 'active') return 0.0;
+    if (sub.subscriptionType == 'one_time' || sub.billingCycleUnit == 'once') {
+      return 0.0;
+    }
+    final baseAmount = effectiveAmount(sub, useMyShare: useMyShare);
+    final count = sub.billingCycleCount > 0 ? sub.billingCycleCount : 1;
+    switch (sub.billingCycleUnit) {
+      case 'day':
+        return (baseAmount / count) * daysPerMonth;
+      case 'week':
+        return (baseAmount / (count * 7.0)) * daysPerMonth;
+      case 'month':
+        return baseAmount / count;
+      case 'year':
+        return baseAmount / (12.0 * count);
+      default:
+        return 0.0;
+    }
+  }
+
+  /// Monthly equivalent converted to base currency.
+  static double monthlyEquivalentInBase(
+    SubscriptionSnapshot sub,
+    CurrencyConverter converter, {
+    bool useMyShare = true,
+  }) {
+    final orig = monthlyEquivalentOriginal(sub, useMyShare: useMyShare);
+    return converter.convertToBase(orig, sub.currency);
+  }
+
+  /// Annual equivalent converted to base currency.
+  static double annualEquivalentInBase(
+    SubscriptionSnapshot sub,
+    CurrencyConverter converter, {
+    bool useMyShare = true,
+  }) {
+    return monthlyEquivalentInBase(sub, converter, useMyShare: useMyShare) * 12.0;
+  }
+
+  /// Daily amortization for one-time buyout / multi-year fixed purchases.
+  /// Uses [endDate - startDate] if an end date is configured, otherwise [asOf - startDate].
+  static double buyoutDailyAmortizationInBase(
+    SubscriptionSnapshot sub,
+    CurrencyConverter converter, {
+    DateTime? asOf,
+    bool useMyShare = true,
+  }) {
+    final effective = effectiveAmount(sub, useMyShare: useMyShare);
+    final inBase = converter.convertToBase(effective, sub.currency);
+    final start = DateTime(sub.startDate.year, sub.startDate.month, sub.startDate.day);
+    final ref = asOf != null
+        ? DateTime(asOf.year, asOf.month, asOf.day)
+        : DateTime.now();
+
+    final targetEnd = sub.endDate != null
+        ? DateTime(sub.endDate!.year, sub.endDate!.month, sub.endDate!.day)
+        : ref;
+    final days = math.max(1, targetEnd.difference(start).inDays);
+    return inBase / days;
+  }
+
+  /// Advances a billing date by `count` units with month-end clamping (e.g. Jan 31 + 1 month -> Feb 28/29).
+  static DateTime advanceBillingDate(DateTime date, String unit, int count) {
+    final step = count > 0 ? count : 1;
+    switch (unit) {
+      case 'day':
+        return DateTime(date.year, date.month, date.day + step);
+      case 'week':
+        return DateTime(date.year, date.month, date.day + (7 * step));
+      case 'month':
+        return addMonthsClamped(date, step);
+      case 'year':
+        return addMonthsClamped(date, 12 * step);
+      default:
+        return date;
+    }
+  }
+
+  static DateTime addMonthsClamped(DateTime date, int months) {
+    final totalMonths = (date.year * 12) + (date.month - 1) + months;
+    final targetYear = totalMonths ~/ 12;
+    final targetMonth = (totalMonths % 12) + 1;
+    final lastDayOfTargetMonth = DateTime(targetYear, targetMonth + 1, 0).day;
+    final clampedDay = math.min(date.day, lastDayOfTargetMonth);
+    return DateTime(targetYear, targetMonth, clampedDay);
+  }
+
+  /// Projects all billing & trial-end occurrences inside `[from, to]` inclusive.
+  static List<ProjectedRenewalEvent> projectEventsInRange(
+    List<SubscriptionSnapshot> subs,
+    CurrencyConverter converter, {
+    required DateTime from,
+    required DateTime to,
+    bool useMyShare = true,
+  }) {
+    final start = DateTime(from.year, from.month, from.day);
+    final end = DateTime(to.year, to.month, to.day);
+    final events = <ProjectedRenewalEvent>[];
+
+    for (final sub in subs) {
+      if (sub.status != 'active') continue;
+
+      if (sub.trialEndDate != null) {
+        final tDate = DateTime(sub.trialEndDate!.year, sub.trialEndDate!.month, sub.trialEndDate!.day);
+        if (!tDate.isBefore(start) && !tDate.isAfter(end)) {
+          final amtOrig = effectiveAmount(sub, useMyShare: useMyShare);
+          events.add(
+            ProjectedRenewalEvent(
+              subscription: sub,
+              date: tDate,
+              isTrialEnd: true,
+              amountInOriginal: amtOrig,
+              amountInBase: converter.convertToBase(amtOrig, sub.currency),
+            ),
+          );
+        }
+      }
+
+      if (sub.subscriptionType == 'one_time' ||
+          sub.billingCycleUnit == 'once' ||
+          sub.nextBillingDate == null) {
+        continue;
+      }
+
+      var cursor = DateTime(
+        sub.nextBillingDate!.year,
+        sub.nextBillingDate!.month,
+        sub.nextBillingDate!.day,
+      );
+      final amtOrig = effectiveAmount(sub, useMyShare: useMyShare);
+      final amtBase = converter.convertToBase(amtOrig, sub.currency);
+
+      for (var i = 0; i < 120 && !cursor.isAfter(end); i++) {
+        if (!cursor.isBefore(start)) {
+          events.add(
+            ProjectedRenewalEvent(
+              subscription: sub,
+              date: cursor,
+              isTrialEnd: false,
+              amountInOriginal: amtOrig,
+              amountInBase: amtBase,
+            ),
+          );
+        }
+        final next = advanceBillingDate(cursor, sub.billingCycleUnit, sub.billingCycleCount);
+        if (!next.isAfter(cursor)) break;
+        cursor = next;
+      }
+    }
+
+    events.sort((a, b) => a.date.compareTo(b.date));
+    return events;
+  }
+
+  /// Creates an immutable billing record snapshot preserving current amount & FX rate.
+  static BillingSnapshotDraft createBillingSnapshot(
+    SubscriptionSnapshot sub,
+    CurrencyConverter converter, {
+    DateTime? billedDate,
+  }) {
+    final date = billedDate ?? sub.nextBillingDate ?? DateTime.now();
+    return BillingSnapshotDraft(
+      subscriptionId: sub.id,
+      billedDate: DateTime(date.year, date.month, date.day),
+      amount: sub.price,
+      myShareAmount: effectiveAmount(sub, useMyShare: true),
+      currency: sub.currency,
+      rateToBase: converter.rateToBase(sub.currency),
+      paymentMethodId: sub.paymentMethodId,
+    );
+  }
+}
