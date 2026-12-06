@@ -101,6 +101,7 @@ func TestPushPullLWWAndTombstones(t *testing.T) {
 			SubscriptionType: "recurring", RenewalMode: "auto", Status: "active",
 			Price: 20.0, RenewalPrice: floatPtr(25.0), VoucherAmount: floatPtr(5.0), Currency: "USD", BillingCycleUnit: "month", BillingCycleCount: 1,
 			StartDate: "2026-01-01", IsShared: 0, TotalSeats: 1, MySeats: 1,
+			TiersJSON: strPtr(`[{"name":"SVIP","expires_at":"2027-12-18","defer_on_higher_renew":true,"notify_enabled":true}]`),
 			RemindDaysBefore: "[1,3]", NotifyEnabled: 1, CreatedAtMs: 1000, UpdatedAtMs: 2000,
 		}},
 		BillingRecords: []syncpkg.BillingRecordDTO{{
@@ -153,7 +154,7 @@ func TestPushPullLWWAndTombstones(t *testing.T) {
 	}
 	if len(page1.Subscriptions) > 0 {
 		s := page1.Subscriptions[0]
-		if s.IconURL == nil || *s.IconURL != "https://chatgpt.com/favicon.ico" || s.RenewalPrice == nil || *s.RenewalPrice != 25.0 || s.VoucherAmount == nil || *s.VoucherAmount != 5.0 {
+		if s.IconURL == nil || *s.IconURL != "https://chatgpt.com/favicon.ico" || s.RenewalPrice == nil || *s.RenewalPrice != 25.0 || s.VoucherAmount == nil || *s.VoucherAmount != 5.0 || s.TiersJSON == nil || *s.TiersJSON == "" {
 			t.Fatalf("expected new fields round-tripped, got %+v", s)
 		}
 	}

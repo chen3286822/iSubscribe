@@ -40,6 +40,7 @@ type SubscriptionDTO struct {
 	MySeats           int      `json:"my_seats"`
 	MyShareAmount     *float64 `json:"my_share_amount"`
 	SharedMembersJSON *string  `json:"shared_members_json"`
+	TiersJSON         *string  `json:"tiers_json"`
 	CategoryID        *string  `json:"category_id"`
 	PaymentMethodID   *string  `json:"payment_method_id"`
 	RemindDaysBefore  string   `json:"remind_days_before"`
@@ -478,11 +479,11 @@ func upsertSubscription(ctx context.Context, tx *sql.Tx, userID string, item Sub
 		`INSERT INTO subscriptions (
 			id, user_id, name, provider_key, icon_name, icon_url, brand_color, subscription_type, renewal_mode, status,
 			price, renewal_price, voucher_amount, currency, billing_cycle_unit, billing_cycle_count, start_date, next_billing_date, end_date,
-			trial_end_date, trial_price, is_shared, total_seats, my_seats, my_share_amount, shared_members_json,
+			trial_end_date, trial_price, is_shared, total_seats, my_seats, my_share_amount, shared_members_json, tiers_json,
 			category_id, payment_method_id, remind_days_before, notify_enabled, url, notes,
 			created_at_ms, updated_at_ms, deleted_at_ms, sync_version
 		) VALUES (
-			?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+			?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
 		)
 		ON CONFLICT(id) DO UPDATE SET
 			name = excluded.name,
@@ -509,6 +510,7 @@ func upsertSubscription(ctx context.Context, tx *sql.Tx, userID string, item Sub
 			my_seats = excluded.my_seats,
 			my_share_amount = excluded.my_share_amount,
 			shared_members_json = excluded.shared_members_json,
+			tiers_json = excluded.tiers_json,
 			category_id = excluded.category_id,
 			payment_method_id = excluded.payment_method_id,
 			remind_days_before = excluded.remind_days_before,
@@ -522,7 +524,7 @@ func upsertSubscription(ctx context.Context, tx *sql.Tx, userID string, item Sub
 		item.ID, userID, item.Name, item.ProviderKey, item.IconName, item.IconURL, item.BrandColor, item.SubscriptionType,
 		item.RenewalMode, item.Status, item.Price, item.RenewalPrice, item.VoucherAmount, item.Currency, item.BillingCycleUnit, item.BillingCycleCount,
 		item.StartDate, item.NextBillingDate, item.EndDate, item.TrialEndDate, item.TrialPrice, item.IsShared,
-		item.TotalSeats, item.MySeats, item.MyShareAmount, item.SharedMembersJSON, item.CategoryID,
+		item.TotalSeats, item.MySeats, item.MyShareAmount, item.SharedMembersJSON, item.TiersJSON, item.CategoryID,
 		item.PaymentMethodID, item.RemindDaysBefore, item.NotifyEnabled, item.URL, item.Notes,
 		item.CreatedAtMs, item.UpdatedAtMs, item.DeletedAtMs, *version,
 	)
@@ -700,6 +702,7 @@ func scanSubscription(s interface{ Scan(dest ...any) error }) (SubscriptionDTO, 
 		trialPrice    sql.NullFloat64
 		myShare       sql.NullFloat64
 		sharedMembers sql.NullString
+		tiersJSON     sql.NullString
 		catID         sql.NullString
 		pmID          sql.NullString
 		urlVal        sql.NullString
@@ -711,7 +714,7 @@ func scanSubscription(s interface{ Scan(dest ...any) error }) (SubscriptionDTO, 
 		&item.SubscriptionType, &item.RenewalMode, &item.Status, &item.Price, &renewalPrice, &voucherAmount, &item.Currency,
 		&item.BillingCycleUnit, &item.BillingCycleCount, &item.StartDate, &nextBill, &endDate,
 		&trialEnd, &trialPrice, &item.IsShared, &item.TotalSeats, &item.MySeats, &myShare,
-		&sharedMembers, &catID, &pmID, &item.RemindDaysBefore, &item.NotifyEnabled,
+		&sharedMembers, &tiersJSON, &catID, &pmID, &item.RemindDaysBefore, &item.NotifyEnabled,
 		&urlVal, &notesVal, &item.CreatedAtMs, &item.UpdatedAtMs, &deletedMs,
 	)
 	if err != nil {
@@ -727,6 +730,7 @@ func scanSubscription(s interface{ Scan(dest ...any) error }) (SubscriptionDTO, 
 	item.TrialPrice = nullFloatPtr(trialPrice)
 	item.MyShareAmount = nullFloatPtr(myShare)
 	item.SharedMembersJSON = nullStrPtr(sharedMembers)
+	item.TiersJSON = nullStrPtr(tiersJSON)
 	item.CategoryID = nullStrPtr(catID)
 	item.PaymentMethodID = nullStrPtr(pmID)
 	item.URL = nullStrPtr(urlVal)
@@ -737,7 +741,7 @@ func scanSubscription(s interface{ Scan(dest ...any) error }) (SubscriptionDTO, 
 
 const subSelectCols = `id, name, provider_key, icon_name, icon_url, brand_color, subscription_type, renewal_mode, status,
 	price, renewal_price, voucher_amount, currency, billing_cycle_unit, billing_cycle_count, start_date, next_billing_date, end_date,
-	trial_end_date, trial_price, is_shared, total_seats, my_seats, my_share_amount, shared_members_json,
+	trial_end_date, trial_price, is_shared, total_seats, my_seats, my_share_amount, shared_members_json, tiers_json,
 	category_id, payment_method_id, remind_days_before, notify_enabled, url, notes,
 	created_at_ms, updated_at_ms, deleted_at_ms`
 

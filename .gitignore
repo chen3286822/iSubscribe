@@ -32,7 +32,8 @@ jwt_secret*
 
 # --- Go Server (server/) ---
 server/bin/
-server/data/
+server/data/*
+!server/data/.gitkeep
 *.exe
 *.exe~
 *.dll

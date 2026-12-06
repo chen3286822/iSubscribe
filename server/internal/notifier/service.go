@@ -433,6 +433,7 @@ type subItem struct {
 	RemindDaysBefore  string
 	NotifyEnabled     int
 	URL               sql.NullString
+	TiersJSON         sql.NullString
 }
 
 type channelRow struct {
@@ -470,14 +471,32 @@ func (s *Service) RunDueReminders(ctx context.Context, now time.Time) (int, erro
 			amount := effectiveAmount(sub)
 
 			type candidate struct {
-				eventType string
-				dateStr   string
+				eventType    string
+				dateStr      string
+				tierIndex    int
+				tierName     string
+				nextTierName string
 			}
 			var candidates []candidate
 			if sub.SubscriptionType == "trial" && sub.TrialEndDate.Valid && sub.TrialEndDate.String != "" {
 				candidates = append(candidates, candidate{eventType: "trial", dateStr: sub.TrialEndDate.String})
 			}
-			if sub.SubscriptionType != "one_time" && sub.NextBillingDate.Valid && sub.NextBillingDate.String != "" {
+
+			resolvedTiers := resolveActiveQueuedTiers(sub.TiersJSON.String, today)
+			if len(resolvedTiers) > 0 {
+				for _, tr := range resolvedTiers {
+					if !tr.NotifyEnabled {
+						continue
+					}
+					candidates = append(candidates, candidate{
+						eventType:    "tier",
+						dateStr:      tr.DateStr,
+						tierIndex:    tr.Index,
+						tierName:     tr.Name,
+						nextTierName: tr.NextTierName,
+					})
+				}
+			} else if sub.SubscriptionType != "one_time" && sub.NextBillingDate.Valid && sub.NextBillingDate.String != "" {
 				candidates = append(candidates, candidate{eventType: "billing", dateStr: sub.NextBillingDate.String})
 			}
 
@@ -491,8 +510,11 @@ func (s *Service) RunDueReminders(ctx context.Context, now time.Time) (int, erro
 					continue
 				}
 
-				msg := buildReminderMessage(sub, c.eventType, c.dateStr, daysLeft, amount)
+				msg := buildReminderMessage(sub, c.eventType, c.dateStr, daysLeft, amount, c.tierName, c.nextTierName)
 				dedupeKey := fmt.Sprintf("sub:%s:%s:%s:%d", sub.ID, c.eventType, c.dateStr, daysLeft)
+				if c.eventType == "tier" {
+					dedupeKey = fmt.Sprintf("sub:%s:tier:%d:%s:%d", sub.ID, c.tierIndex, c.dateStr, daysLeft)
+				}
 
 				for _, chRow := range channels {
 					if s.alreadySent(ctx, userID, chRow.ID, dedupeKey) {
@@ -699,7 +721,7 @@ func (s *Service) loadActiveSubscriptions(ctx context.Context, userID string) ([
 		ctx,
 		`SELECT id, name, subscription_type, renewal_mode, price, renewal_price, voucher_amount,
 		        currency, billing_cycle_unit, billing_cycle_count, next_billing_date, trial_end_date,
-		        is_shared, total_seats, my_seats, my_share_amount, remind_days_before, notify_enabled, url
+		        is_shared, total_seats, my_seats, my_share_amount, remind_days_before, notify_enabled, url, tiers_json
 		 FROM subscriptions
 		 WHERE user_id = ? AND deleted_at_ms IS NULL AND status = 'active'`,
 		userID,
@@ -716,7 +738,7 @@ func (s *Service) loadActiveSubscriptions(ctx context.Context, userID string) ([
 			&item.Price, &item.RenewalPrice, &item.VoucherAmount, &item.Currency,
 			&item.BillingCycleUnit, &item.BillingCycleCount, &item.NextBillingDate,
 			&item.TrialEndDate, &item.IsShared, &item.TotalSeats, &item.MySeats,
-			&item.MyShareAmount, &item.RemindDaysBefore, &item.NotifyEnabled, &item.URL,
+			&item.MyShareAmount, &item.RemindDaysBefore, &item.NotifyEnabled, &item.URL, &item.TiersJSON,
 		); err != nil {
 			return nil, err
 		}
@@ -789,16 +811,25 @@ func (s *Service) recordSentLog(ctx context.Context, userID, channelID, dedupeKe
 	)
 }
 
-func buildReminderMessage(sub subItem, eventType, dateStr string, daysLeft int, amount float64) Message {
+func buildReminderMessage(sub subItem, eventType, dateStr string, daysLeft int, amount float64, tierName, nextTierName string) Message {
 	when := fmt.Sprintf("%d 天后（%s）", daysLeft, dateStr)
 	if daysLeft == 0 {
 		when = fmt.Sprintf("今天（%s）", dateStr)
 	}
 	var title, body string
-	if eventType == "trial" {
+	switch eventType {
+	case "trial":
 		title = fmt.Sprintf("试用期即将结束：%s", sub.Name)
 		body = fmt.Sprintf("「%s」试用期将于%s结束，如无需续费请及时取消（预计费用 %.2f %s）。", sub.Name, when, amount, sub.Currency)
-	} else {
+	case "tier":
+		if nextTierName != "" {
+			title = fmt.Sprintf("会员降级提醒：%s (%s)", sub.Name, tierName)
+			body = fmt.Sprintf("「%s」的 %s 将于%s到期，届时将降级为 %s。", sub.Name, tierName, when, nextTierName)
+		} else {
+			title = fmt.Sprintf("会员到期提醒：%s (%s)", sub.Name, tierName)
+			body = fmt.Sprintf("「%s」的 %s 将于%s到期（全部会员权益结束）。", sub.Name, tierName, when)
+		}
+	default:
 		mode := "自动续费"
 		if sub.RenewalMode == "manual" {
 			mode = "手动续费"
@@ -909,4 +940,72 @@ func boolToInt(v bool) int {
 		return 1
 	}
 	return 0
+}
+
+type tierPayload struct {
+	Name          string `json:"name"`
+	ExpiresAt     string `json:"expires_at"`
+	NotifyEnabled *bool  `json:"notify_enabled"`
+}
+
+type resolvedTier struct {
+	Index         int
+	Name          string
+	DateStr       string
+	NextTierName  string
+	NotifyEnabled bool
+}
+
+func resolveActiveQueuedTiers(raw string, today time.Time) []resolvedTier {
+	if strings.TrimSpace(raw) == "" {
+		return nil
+	}
+	var items []tierPayload
+	if err := json.Unmarshal([]byte(raw), &items); err != nil || len(items) == 0 {
+		return nil
+	}
+
+	floor := today
+	hasActive := false
+	var out []resolvedTier
+	for i, it := range items {
+		name := strings.TrimSpace(it.Name)
+		dateStr := strings.TrimSpace(it.ExpiresAt)
+		if name == "" || dateStr == "" {
+			continue
+		}
+		exp, err := time.ParseInLocation("2006-01-02", dateStr, today.Location())
+		if err != nil {
+			continue
+		}
+		if exp.Before(today) {
+			continue
+		}
+		notify := true
+		if it.NotifyEnabled != nil {
+			notify = *it.NotifyEnabled
+		}
+		if !hasActive {
+			hasActive = true
+			floor = exp
+			out = append(out, resolvedTier{
+				Index:         i,
+				Name:          name,
+				DateStr:       dateStr,
+				NotifyEnabled: notify,
+			})
+		} else if exp.After(floor) {
+			floor = exp
+			out = append(out, resolvedTier{
+				Index:         i,
+				Name:          name,
+				DateStr:       dateStr,
+				NotifyEnabled: notify,
+			})
+		}
+	}
+	for i := 0; i < len(out)-1; i++ {
+		out[i].NextTierName = out[i+1].Name
+	}
+	return out
 }

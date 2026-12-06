@@ -3,11 +3,20 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      # 构建阶段使用宿主机网络，避免 NAS 开启 AdGuardHome / 防火墙时桥接网络 DNS 超时
+      network: host
+      args:
+        GOPROXY: "${GOPROXY:-https://goproxy.cn|https://proxy.golang.org|direct}"
     image: isubscribe-server:latest
     container_name: isubscribe
     restart: unless-stopped
     ports:
+      # 若宿主机 8080 端口已被占用，仅修改冒号左侧端口（例如 "18080:8080"）
       - "8080:8080"
+    # 若容器运行后拉取汇率或发送推送出现域名解析失败，可取消下方 dns 注释
+    # dns:
+    #   - 223.5.5.5
+    #   - 1.1.1.1
     environment:
       - PORT=8080
       - DB_PATH=/data/isubscribe.db

@@ -43,6 +43,7 @@ type subRow struct {
 	RemindDaysBefore  string
 	NotifyEnabled     int
 	Notes             sql.NullString
+	TiersJSON         sql.NullString
 }
 
 // CalendarHandler serves GET /ics/{token}.ics with upcoming 12-month billing & trial events.
@@ -69,7 +70,7 @@ func (s *Service) CalendarHandler(w http.ResponseWriter, r *http.Request) {
 		`SELECT id, name, subscription_type, renewal_mode, status, price, renewal_price, voucher_amount, currency,
 		        billing_cycle_unit, billing_cycle_count, next_billing_date, trial_end_date,
 		        is_shared, total_seats, my_seats, my_share_amount, remind_days_before,
-		        notify_enabled, notes
+		        notify_enabled, notes, tiers_json
 		 FROM subscriptions
 		 WHERE user_id = ? AND deleted_at_ms IS NULL AND status = 'active'`,
 		userID,
@@ -88,7 +89,7 @@ func (s *Service) CalendarHandler(w http.ResponseWriter, r *http.Request) {
 			&item.Price, &item.RenewalPrice, &item.VoucherAmount, &item.Currency, &item.BillingCycleUnit, &item.BillingCycleCount,
 			&item.NextBillingDate, &item.TrialEndDate, &item.IsShared, &item.TotalSeats,
 			&item.MySeats, &item.MyShareAmount, &item.RemindDaysBefore, &item.NotifyEnabled,
-			&item.Notes,
+			&item.Notes, &item.TiersJSON,
 		); err != nil {
 			http.Error(w, "failed to read subscriptions", http.StatusInternalServerError)
 			return
@@ -127,6 +128,32 @@ func buildCalendar(subs []subRow, now time.Time) string {
 					desc := fmt.Sprintf("试用期结束提醒 · 续费方式: %s", sub.RenewalMode)
 					writeEvent(&b, fmt.Sprintf("%s-trial@isubscribe", sub.ID), stamp, trialDate, summary, desc, sub.NotifyEnabled == 1, remindDays)
 				}
+			}
+		}
+
+		if sub.TiersJSON.Valid && strings.TrimSpace(sub.TiersJSON.String) != "" {
+			if resolved := resolveActiveQueuedTiers(sub.TiersJSON.String, today); len(resolved) > 0 {
+				tierHorizon := today.AddDate(3, 0, 0)
+				for _, tr := range resolved {
+					if tr.ExpiresAt.Before(today) || tr.ExpiresAt.After(tierHorizon) {
+						continue
+					}
+					var summary, desc string
+					if tr.NextTierName != "" {
+						summary = fmt.Sprintf("[降级提醒] %s %s 到期（将降级为 %s）", sub.Name, tr.Name, tr.NextTierName)
+						desc = fmt.Sprintf("%s 到期后自动接力为 %s", tr.Name, tr.NextTierName)
+					} else {
+						summary = fmt.Sprintf("[会员到期] %s %s 到期（全部权益结束）", sub.Name, tr.Name)
+						desc = fmt.Sprintf("%s 到期后全部会员权益结束", tr.Name)
+					}
+					if sub.Notes.Valid && strings.TrimSpace(sub.Notes.String) != "" {
+						desc = desc + " | " + sub.Notes.String
+					}
+					uid := fmt.Sprintf("%s-tier-%d-%s@isubscribe", sub.ID, tr.Index, tr.ExpiresAt.Format("20060102"))
+					notify := sub.NotifyEnabled == 1 && tr.NotifyEnabled
+					writeEvent(&b, uid, stamp, tr.ExpiresAt, summary, desc, notify, remindDays)
+				}
+				continue
 			}
 		}
 
@@ -265,4 +292,69 @@ func addMonthsClamped(d time.Time, months int) time.Time {
 		day = lastDay
 	}
 	return time.Date(targetYear, targetMonth, day, 0, 0, 0, 0, time.UTC)
+}
+
+type tierPayload struct {
+	Name               string `json:"name"`
+	ExpiresAt          string `json:"expires_at"`
+	DeferOnHigherRenew *bool  `json:"defer_on_higher_renew"`
+	NotifyEnabled      *bool  `json:"notify_enabled"`
+}
+
+type resolvedTier struct {
+	Index         int
+	Name          string
+	ExpiresAt     time.Time
+	NextTierName  string
+	NotifyEnabled bool
+}
+
+func resolveActiveQueuedTiers(raw string, today time.Time) []resolvedTier {
+	var items []tierPayload
+	if err := json.Unmarshal([]byte(raw), &items); err != nil || len(items) == 0 {
+		return nil
+	}
+
+	floor := today
+	hasActive := false
+	var out []resolvedTier
+	for i, it := range items {
+		name := strings.TrimSpace(it.Name)
+		if name == "" {
+			continue
+		}
+		exp, err := time.Parse("2006-01-02", strings.TrimSpace(it.ExpiresAt))
+		if err != nil {
+			continue
+		}
+		if exp.Before(today) {
+			continue
+		}
+		notify := true
+		if it.NotifyEnabled != nil {
+			notify = *it.NotifyEnabled
+		}
+		if !hasActive {
+			hasActive = true
+			floor = exp
+			out = append(out, resolvedTier{
+				Index:         i,
+				Name:          name,
+				ExpiresAt:     exp,
+				NotifyEnabled: notify,
+			})
+		} else if exp.After(floor) {
+			floor = exp
+			out = append(out, resolvedTier{
+				Index:         i,
+				Name:          name,
+				ExpiresAt:     exp,
+				NotifyEnabled: notify,
+			})
+		}
+	}
+	for i := 0; i < len(out)-1; i++ {
+		out[i].NextTierName = out[i+1].Name
+	}
+	return out
 }

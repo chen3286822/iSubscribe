@@ -51,6 +51,7 @@ CREATE TABLE IF NOT EXISTS subscriptions (
 	my_seats INTEGER NOT NULL DEFAULT 1,
 	my_share_amount REAL,
 	shared_members_json TEXT,
+	tiers_json TEXT,
 	category_id TEXT,
 	payment_method_id TEXT,
 	remind_days_before TEXT NOT NULL DEFAULT '[1,3]',
@@ -222,6 +223,7 @@ func Migrate(conn *sql.DB) error {
 		{"icon_url", "ALTER TABLE subscriptions ADD COLUMN icon_url TEXT"},
 		{"renewal_price", "ALTER TABLE subscriptions ADD COLUMN renewal_price REAL"},
 		{"voucher_amount", "ALTER TABLE subscriptions ADD COLUMN voucher_amount REAL"},
+		{"tiers_json", "ALTER TABLE subscriptions ADD COLUMN tiers_json TEXT"},
 	}
 	for _, c := range cols {
 		if err := ensureColumn(conn, "subscriptions", c.name, c.ddl); err != nil {

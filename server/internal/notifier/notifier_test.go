@@ -243,3 +243,78 @@ func TestChannelCRUDAndPasswordPreservation(t *testing.T) {
 		t.Fatalf("expected stored DB config_json to preserve secret, got %s", storedJSON)
 	}
 }
+
+func TestTieredMembershipReminders(t *testing.T) {
+	conn, err := db.Open(filepath.Join(t.TempDir(), "notifier-tiers.db"))
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	defer func() { _ = conn.Close() }()
+
+	_, _ = conn.Exec(`INSERT INTO users (id, username, email, password_hash, is_admin, ics_token, created_at_ms, updated_at_ms)
+		VALUES ('u1', 'alice', 'alice@example.com', 'hash', 1, 'tok1', 1000, 1000)`)
+
+	var received []string
+	var mu sync.Mutex
+	hookSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		mu.Lock()
+		received = append(received, string(b))
+		mu.Unlock()
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer hookSrv.Close()
+
+	cfgJSON := `{"url":"` + hookSrv.URL + `","preset":"generic"}`
+	_, _ = conn.Exec(`INSERT INTO notification_channels (id, user_id, type, name, enabled, config_json, monthly_summary_enabled, created_at_ms, updated_at_ms)
+		VALUES ('ch1', 'u1', 'webhook', 'Hook', 1, ?, 1, 1000, 1000)`, cfgJSON)
+
+	// Sub 1: SVIP expires in 2 days (notify=true -> downgrade to VIP), VIP expires in 31 days (notify=false)
+	tiers1 := `[{"name":"SVIP","expires_at":"2026-12-03","defer_on_higher_renew":true,"notify_enabled":true},{"name":"VIP","expires_at":"2027-01-01","defer_on_higher_renew":true,"notify_enabled":false}]`
+	_, err = conn.Exec(`INSERT INTO subscriptions (id, user_id, name, subscription_type, renewal_mode, status, price, currency, billing_cycle_unit, billing_cycle_count, start_date, next_billing_date, remind_days_before, notify_enabled, tiers_json, created_at_ms, updated_at_ms, sync_version)
+		VALUES ('s-tier-1', 'u1', '腾讯视频', 'recurring', 'manual', 'active', 228.0, 'CNY', 'year', 1, '2026-01-01', '2026-12-03', '[2]', 1, ?, 1000, 1000, 1)`, tiers1)
+	if err != nil {
+		t.Fatalf("insert sub 1: %v", err)
+	}
+
+	// Sub 2: Only final VIP tier left, expires in 2 days (notify=true -> final expiry)
+	tiers2 := `[{"name":"VIP","expires_at":"2026-12-03","defer_on_higher_renew":true,"notify_enabled":true}]`
+	_, err = conn.Exec(`INSERT INTO subscriptions (id, user_id, name, subscription_type, renewal_mode, status, price, currency, billing_cycle_unit, billing_cycle_count, start_date, next_billing_date, remind_days_before, notify_enabled, tiers_json, created_at_ms, updated_at_ms, sync_version)
+		VALUES ('s-tier-2', 'u1', '爱奇艺', 'recurring', 'manual', 'active', 158.0, 'CNY', 'year', 1, '2026-01-01', '2026-12-03', '[2]', 1, ?, 1000, 1000, 2)`, tiers2)
+	if err != nil {
+		t.Fatalf("insert sub 2: %v", err)
+	}
+
+	// Sub 3: Tier with notify_enabled=false expiring in 2 days -> should NOT fire
+	tiers3 := `[{"name":"SVIP","expires_at":"2026-12-03","defer_on_higher_renew":true,"notify_enabled":false}]`
+	_, err = conn.Exec(`INSERT INTO subscriptions (id, user_id, name, subscription_type, renewal_mode, status, price, currency, billing_cycle_unit, billing_cycle_count, start_date, next_billing_date, remind_days_before, notify_enabled, tiers_json, created_at_ms, updated_at_ms, sync_version)
+		VALUES ('s-tier-3', 'u1', '优酷', 'recurring', 'manual', 'active', 158.0, 'CNY', 'year', 1, '2026-01-01', '2026-12-03', '[2]', 1, ?, 1000, 1000, 3)`, tiers3)
+	if err != nil {
+		t.Fatalf("insert sub 3: %v", err)
+	}
+
+	svc := NewService(conn, 60)
+	svc.httpClient = hookSrv.Client()
+	now := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+
+	sent, err := svc.RunDueReminders(context.Background(), now)
+	if err != nil {
+		t.Fatalf("RunDueReminders: %v", err)
+	}
+	if sent != 2 {
+		t.Fatalf("expected 2 reminders (s-tier-1 downgrade + s-tier-2 final expiry), got %d", sent)
+	}
+
+	mu.Lock()
+	defer mu.Unlock()
+	joined := strings.Join(received, "\n")
+	if !strings.Contains(joined, "会员降级提醒：腾讯视频 (SVIP)") || !strings.Contains(joined, "降级为 VIP") {
+		t.Fatalf("missing downgrade notification in payloads:\n%s", joined)
+	}
+	if !strings.Contains(joined, "会员到期提醒：爱奇艺 (VIP)") || !strings.Contains(joined, "全部会员权益结束") {
+		t.Fatalf("missing final expiry notification in payloads:\n%s", joined)
+	}
+	if strings.Contains(joined, "优酷") {
+		t.Fatalf("expected muted tier not to fire:\n%s", joined)
+	}
+}

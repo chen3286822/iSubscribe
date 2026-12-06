@@ -78,6 +78,7 @@ CREATE TABLE subscriptions (
     my_seats            INTEGER NOT NULL DEFAULT 1,
     my_share_amount     REAL,                          -- 为空则按 price * my_seats / total_seats
     shared_members_json TEXT,                          -- JSON: [{"name":"小明","amount":28,"paid":true,"note":""}]
+    tiers_json          TEXT,                          -- JSON: [{"name":"SVIP","expires_at":"2027-12-18","defer_on_higher_renew":true,"notify_enabled":true}]
     category_id         TEXT,
     payment_method_id   TEXT,
     remind_days_before  TEXT NOT NULL DEFAULT '[1,3]', -- JSON 数组，如 [1,3,7]
