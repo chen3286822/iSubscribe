@@ -97,9 +97,9 @@ func TestPushPullLWWAndTombstones(t *testing.T) {
 			CreatedAtMs: 1000, UpdatedAtMs: 1000,
 		}},
 		Subscriptions: []syncpkg.SubscriptionDTO{{
-			ID: "sub-1", Name: "ChatGPT Plus", IconName: "sparkles", BrandColor: "#10A37F",
+			ID: "sub-1", Name: "ChatGPT Plus", IconName: "sparkles", IconURL: strPtr("https://chatgpt.com/favicon.ico"), BrandColor: "#10A37F",
 			SubscriptionType: "recurring", RenewalMode: "auto", Status: "active",
-			Price: 20.0, Currency: "USD", BillingCycleUnit: "month", BillingCycleCount: 1,
+			Price: 20.0, RenewalPrice: floatPtr(25.0), VoucherAmount: floatPtr(5.0), Currency: "USD", BillingCycleUnit: "month", BillingCycleCount: 1,
 			StartDate: "2026-01-01", IsShared: 0, TotalSeats: 1, MySeats: 1,
 			RemindDaysBefore: "[1,3]", NotifyEnabled: 1, CreatedAtMs: 1000, UpdatedAtMs: 2000,
 		}},
@@ -151,4 +151,13 @@ func TestPushPullLWWAndTombstones(t *testing.T) {
 	if len(u2Pull.Subscriptions) != 0 || len(u2Pull.Categories) != 0 || u2Pull.ServerVersion != 0 {
 		t.Fatalf("expected empty pull for user 2, got %+v", u2Pull)
 	}
+	if len(page1.Subscriptions) > 0 {
+		s := page1.Subscriptions[0]
+		if s.IconURL == nil || *s.IconURL != "https://chatgpt.com/favicon.ico" || s.RenewalPrice == nil || *s.RenewalPrice != 25.0 || s.VoucherAmount == nil || *s.VoucherAmount != 5.0 {
+			t.Fatalf("expected new fields round-tripped, got %+v", s)
+		}
+	}
 }
+
+func strPtr(v string) *string { return &v }
+func floatPtr(v float64) *float64 { return &v }

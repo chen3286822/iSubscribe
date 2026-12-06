@@ -29,6 +29,8 @@ type subRow struct {
 	RenewalMode       string
 	Status            string
 	Price             float64
+	RenewalPrice      sql.NullFloat64
+	VoucherAmount     sql.NullFloat64
 	Currency          string
 	BillingCycleUnit  string
 	BillingCycleCount int
@@ -64,7 +66,7 @@ func (s *Service) CalendarHandler(w http.ResponseWriter, r *http.Request) {
 
 	rows, err := s.db.QueryContext(
 		r.Context(),
-		`SELECT id, name, subscription_type, renewal_mode, status, price, currency,
+		`SELECT id, name, subscription_type, renewal_mode, status, price, renewal_price, voucher_amount, currency,
 		        billing_cycle_unit, billing_cycle_count, next_billing_date, trial_end_date,
 		        is_shared, total_seats, my_seats, my_share_amount, remind_days_before,
 		        notify_enabled, notes
@@ -83,7 +85,7 @@ func (s *Service) CalendarHandler(w http.ResponseWriter, r *http.Request) {
 		var item subRow
 		if err := rows.Scan(
 			&item.ID, &item.Name, &item.SubscriptionType, &item.RenewalMode, &item.Status,
-			&item.Price, &item.Currency, &item.BillingCycleUnit, &item.BillingCycleCount,
+			&item.Price, &item.RenewalPrice, &item.VoucherAmount, &item.Currency, &item.BillingCycleUnit, &item.BillingCycleCount,
 			&item.NextBillingDate, &item.TrialEndDate, &item.IsShared, &item.TotalSeats,
 			&item.MySeats, &item.MyShareAmount, &item.RemindDaysBefore, &item.NotifyEnabled,
 			&item.Notes,
@@ -210,15 +212,29 @@ func parseRemindDays(raw string) []int {
 }
 
 func computeShareAmount(sub subRow) float64 {
+	base := sub.Price
+	if sub.RenewalPrice.Valid {
+		base = sub.RenewalPrice.Float64
+	}
+	var out float64
 	if sub.IsShared == 1 {
 		if sub.MyShareAmount.Valid {
-			return sub.MyShareAmount.Float64
+			out = sub.MyShareAmount.Float64
+		} else if sub.TotalSeats > 0 {
+			out = base * float64(sub.MySeats) / float64(sub.TotalSeats)
+		} else {
+			out = base
 		}
-		if sub.TotalSeats > 0 {
-			return sub.Price * float64(sub.MySeats) / float64(sub.TotalSeats)
+	} else {
+		out = base
+	}
+	if sub.VoucherAmount.Valid && sub.VoucherAmount.Float64 > 0 {
+		out -= sub.VoucherAmount.Float64
+		if out < 0 {
+			out = 0
 		}
 	}
-	return sub.Price
+	return out
 }
 
 func advanceBillingDate(d time.Time, unit string, count int) (time.Time, bool) {

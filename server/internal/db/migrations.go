@@ -1,6 +1,9 @@
 package db
 
-import "database/sql"
+import (
+	"database/sql"
+	"fmt"
+)
 
 const schemaSQL = `
 CREATE TABLE IF NOT EXISTS users (
@@ -27,11 +30,14 @@ CREATE TABLE IF NOT EXISTS subscriptions (
 	name TEXT NOT NULL,
 	provider_key TEXT,
 	icon_name TEXT NOT NULL DEFAULT 'credit_card',
+	icon_url TEXT,
 	brand_color TEXT NOT NULL DEFAULT '#007AFF',
 	subscription_type TEXT NOT NULL DEFAULT 'recurring',
 	renewal_mode TEXT NOT NULL DEFAULT 'auto',
 	status TEXT NOT NULL DEFAULT 'active',
 	price REAL NOT NULL,
+	renewal_price REAL,
+	voucher_amount REAL,
 	currency TEXT NOT NULL DEFAULT 'CNY',
 	billing_cycle_unit TEXT NOT NULL DEFAULT 'month',
 	billing_cycle_count INTEGER NOT NULL DEFAULT 1,
@@ -133,8 +139,54 @@ CREATE TABLE IF NOT EXISTS exchange_rates (
 );
 `
 
-// Migrate applies idempotent DDL statements to initialize all required tables.
+// Migrate applies idempotent DDL statements and column upgrades.
 func Migrate(conn *sql.DB) error {
-	_, err := conn.Exec(schemaSQL)
+	if _, err := conn.Exec(schemaSQL); err != nil {
+		return err
+	}
+
+	cols := []struct {
+		name string
+		ddl  string
+	}{
+		{"icon_url", "ALTER TABLE subscriptions ADD COLUMN icon_url TEXT"},
+		{"renewal_price", "ALTER TABLE subscriptions ADD COLUMN renewal_price REAL"},
+		{"voucher_amount", "ALTER TABLE subscriptions ADD COLUMN voucher_amount REAL"},
+	}
+	for _, c := range cols {
+		if err := ensureColumn(conn, "subscriptions", c.name, c.ddl); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func ensureColumn(conn *sql.DB, table, colName, alterSQL string) error {
+	rows, err := conn.Query(fmt.Sprintf("PRAGMA table_info(%s)", table))
+	if err != nil {
+		return err
+	}
+	defer func() { _ = rows.Close() }()
+
+	for rows.Next() {
+		var (
+			cid        int
+			name       string
+			colType    string
+			notNull    int
+			dfltValue  sql.NullString
+			primaryKey int
+		)
+		if err := rows.Scan(&cid, &name, &colType, &notNull, &dfltValue, &primaryKey); err != nil {
+			return err
+		}
+		if name == colName {
+			return nil
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	_, err = conn.Exec(alterSQL)
 	return err
 }

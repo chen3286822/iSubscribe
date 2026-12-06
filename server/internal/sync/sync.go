@@ -19,11 +19,14 @@ type SubscriptionDTO struct {
 	Name              string   `json:"name"`
 	ProviderKey       *string  `json:"provider_key"`
 	IconName          string   `json:"icon_name"`
+	IconURL           *string  `json:"icon_url"`
 	BrandColor        string   `json:"brand_color"`
 	SubscriptionType  string   `json:"subscription_type"`
 	RenewalMode       string   `json:"renewal_mode"`
 	Status            string   `json:"status"`
 	Price             float64  `json:"price"`
+	RenewalPrice      *float64 `json:"renewal_price"`
+	VoucherAmount     *float64 `json:"voucher_amount"`
 	Currency          string   `json:"currency"`
 	BillingCycleUnit  string   `json:"billing_cycle_unit"`
 	BillingCycleCount int      `json:"billing_cycle_count"`
@@ -473,23 +476,26 @@ func upsertSubscription(ctx context.Context, tx *sql.Tx, userID string, item Sub
 	_, execErr := tx.ExecContext(
 		ctx,
 		`INSERT INTO subscriptions (
-			id, user_id, name, provider_key, icon_name, brand_color, subscription_type, renewal_mode, status,
-			price, currency, billing_cycle_unit, billing_cycle_count, start_date, next_billing_date, end_date,
+			id, user_id, name, provider_key, icon_name, icon_url, brand_color, subscription_type, renewal_mode, status,
+			price, renewal_price, voucher_amount, currency, billing_cycle_unit, billing_cycle_count, start_date, next_billing_date, end_date,
 			trial_end_date, trial_price, is_shared, total_seats, my_seats, my_share_amount, shared_members_json,
 			category_id, payment_method_id, remind_days_before, notify_enabled, url, notes,
 			created_at_ms, updated_at_ms, deleted_at_ms, sync_version
 		) VALUES (
-			?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+			?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
 		)
 		ON CONFLICT(id) DO UPDATE SET
 			name = excluded.name,
 			provider_key = excluded.provider_key,
 			icon_name = excluded.icon_name,
+			icon_url = excluded.icon_url,
 			brand_color = excluded.brand_color,
 			subscription_type = excluded.subscription_type,
 			renewal_mode = excluded.renewal_mode,
 			status = excluded.status,
 			price = excluded.price,
+			renewal_price = excluded.renewal_price,
+			voucher_amount = excluded.voucher_amount,
 			currency = excluded.currency,
 			billing_cycle_unit = excluded.billing_cycle_unit,
 			billing_cycle_count = excluded.billing_cycle_count,
@@ -513,8 +519,8 @@ func upsertSubscription(ctx context.Context, tx *sql.Tx, userID string, item Sub
 			deleted_at_ms = excluded.deleted_at_ms,
 			sync_version = excluded.sync_version
 		WHERE subscriptions.user_id = excluded.user_id`,
-		item.ID, userID, item.Name, item.ProviderKey, item.IconName, item.BrandColor, item.SubscriptionType,
-		item.RenewalMode, item.Status, item.Price, item.Currency, item.BillingCycleUnit, item.BillingCycleCount,
+		item.ID, userID, item.Name, item.ProviderKey, item.IconName, item.IconURL, item.BrandColor, item.SubscriptionType,
+		item.RenewalMode, item.Status, item.Price, item.RenewalPrice, item.VoucherAmount, item.Currency, item.BillingCycleUnit, item.BillingCycleCount,
 		item.StartDate, item.NextBillingDate, item.EndDate, item.TrialEndDate, item.TrialPrice, item.IsShared,
 		item.TotalSeats, item.MySeats, item.MyShareAmount, item.SharedMembersJSON, item.CategoryID,
 		item.PaymentMethodID, item.RemindDaysBefore, item.NotifyEnabled, item.URL, item.Notes,
@@ -685,6 +691,9 @@ func scanSubscription(s interface{ Scan(dest ...any) error }) (SubscriptionDTO, 
 	var (
 		item          SubscriptionDTO
 		providerKey   sql.NullString
+		iconURL       sql.NullString
+		renewalPrice  sql.NullFloat64
+		voucherAmount sql.NullFloat64
 		nextBill      sql.NullString
 		endDate       sql.NullString
 		trialEnd      sql.NullString
@@ -698,8 +707,8 @@ func scanSubscription(s interface{ Scan(dest ...any) error }) (SubscriptionDTO, 
 		deletedMs     sql.NullInt64
 	)
 	err := s.Scan(
-		&item.ID, &item.Name, &providerKey, &item.IconName, &item.BrandColor,
-		&item.SubscriptionType, &item.RenewalMode, &item.Status, &item.Price, &item.Currency,
+		&item.ID, &item.Name, &providerKey, &item.IconName, &iconURL, &item.BrandColor,
+		&item.SubscriptionType, &item.RenewalMode, &item.Status, &item.Price, &renewalPrice, &voucherAmount, &item.Currency,
 		&item.BillingCycleUnit, &item.BillingCycleCount, &item.StartDate, &nextBill, &endDate,
 		&trialEnd, &trialPrice, &item.IsShared, &item.TotalSeats, &item.MySeats, &myShare,
 		&sharedMembers, &catID, &pmID, &item.RemindDaysBefore, &item.NotifyEnabled,
@@ -709,6 +718,9 @@ func scanSubscription(s interface{ Scan(dest ...any) error }) (SubscriptionDTO, 
 		return item, err
 	}
 	item.ProviderKey = nullStrPtr(providerKey)
+	item.IconURL = nullStrPtr(iconURL)
+	item.RenewalPrice = nullFloatPtr(renewalPrice)
+	item.VoucherAmount = nullFloatPtr(voucherAmount)
 	item.NextBillingDate = nullStrPtr(nextBill)
 	item.EndDate = nullStrPtr(endDate)
 	item.TrialEndDate = nullStrPtr(trialEnd)
@@ -723,8 +735,8 @@ func scanSubscription(s interface{ Scan(dest ...any) error }) (SubscriptionDTO, 
 	return item, nil
 }
 
-const subSelectCols = `id, name, provider_key, icon_name, brand_color, subscription_type, renewal_mode, status,
-	price, currency, billing_cycle_unit, billing_cycle_count, start_date, next_billing_date, end_date,
+const subSelectCols = `id, name, provider_key, icon_name, icon_url, brand_color, subscription_type, renewal_mode, status,
+	price, renewal_price, voucher_amount, currency, billing_cycle_unit, billing_cycle_count, start_date, next_billing_date, end_date,
 	trial_end_date, trial_price, is_shared, total_seats, my_seats, my_share_amount, shared_members_json,
 	category_id, payment_method_id, remind_days_before, notify_enabled, url, notes,
 	created_at_ms, updated_at_ms, deleted_at_ms`
