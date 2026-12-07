@@ -61,34 +61,124 @@ class AppTheme {
     );
   }
 
-  static TextStyle? _withTabular(TextStyle? style) {
+  static TextStyle? _polishStyle(
+    TextStyle? style, {
+    required bool useWindowsFont,
+    bool clearLetterSpacing = false,
+  }) {
     if (style == null) return null;
     final existing = style.fontFeatures ?? const <FontFeature>[];
-    if (existing.contains(const FontFeature.tabularFigures())) {
-      return style;
-    }
+    final nextFeatures = existing.contains(const FontFeature.tabularFigures())
+        ? existing
+        : [...existing, const FontFeature.tabularFigures()];
     return style.copyWith(
-      fontFeatures: [...existing, const FontFeature.tabularFigures()],
+      fontFamily: useWindowsFont ? windowsFontFamily : null,
+      fontFamilyFallback: useWindowsFont ? windowsFontFallback : null,
+      letterSpacing: (useWindowsFont && clearLetterSpacing) ? 0.0 : null,
+      fontFeatures: nextFeatures,
     );
   }
 
-  static TextTheme _withTabularFigures(TextTheme theme) {
+  static TextTheme _polishTextTheme(
+    TextTheme theme, {
+    required bool useWindowsFont,
+  }) {
     return theme.copyWith(
-      displayLarge: _withTabular(theme.displayLarge),
-      displayMedium: _withTabular(theme.displayMedium),
-      displaySmall: _withTabular(theme.displaySmall),
-      headlineLarge: _withTabular(theme.headlineLarge),
-      headlineMedium: _withTabular(theme.headlineMedium),
-      headlineSmall: _withTabular(theme.headlineSmall),
-      titleLarge: _withTabular(theme.titleLarge),
-      titleMedium: _withTabular(theme.titleMedium),
-      titleSmall: _withTabular(theme.titleSmall),
-      bodyLarge: _withTabular(theme.bodyLarge),
-      bodyMedium: _withTabular(theme.bodyMedium),
-      bodySmall: _withTabular(theme.bodySmall),
-      labelLarge: _withTabular(theme.labelLarge),
-      labelMedium: _withTabular(theme.labelMedium),
-      labelSmall: _withTabular(theme.labelSmall),
+      displayLarge: _polishStyle(theme.displayLarge, useWindowsFont: useWindowsFont),
+      displayMedium: _polishStyle(theme.displayMedium, useWindowsFont: useWindowsFont),
+      displaySmall: _polishStyle(theme.displaySmall, useWindowsFont: useWindowsFont),
+      headlineLarge: _polishStyle(theme.headlineLarge, useWindowsFont: useWindowsFont),
+      headlineMedium: _polishStyle(theme.headlineMedium, useWindowsFont: useWindowsFont),
+      headlineSmall: _polishStyle(theme.headlineSmall, useWindowsFont: useWindowsFont),
+      titleLarge: _polishStyle(theme.titleLarge, useWindowsFont: useWindowsFont),
+      titleMedium: _polishStyle(
+        theme.titleMedium,
+        useWindowsFont: useWindowsFont,
+        clearLetterSpacing: true,
+      ),
+      titleSmall: _polishStyle(
+        theme.titleSmall,
+        useWindowsFont: useWindowsFont,
+        clearLetterSpacing: true,
+      ),
+      bodyLarge: _polishStyle(
+        theme.bodyLarge,
+        useWindowsFont: useWindowsFont,
+        clearLetterSpacing: true,
+      ),
+      bodyMedium: _polishStyle(
+        theme.bodyMedium,
+        useWindowsFont: useWindowsFont,
+        clearLetterSpacing: true,
+      ),
+      bodySmall: _polishStyle(
+        theme.bodySmall,
+        useWindowsFont: useWindowsFont,
+        clearLetterSpacing: true,
+      ),
+      labelLarge: _polishStyle(
+        theme.labelLarge,
+        useWindowsFont: useWindowsFont,
+        clearLetterSpacing: true,
+      ),
+      labelMedium: _polishStyle(
+        theme.labelMedium,
+        useWindowsFont: useWindowsFont,
+        clearLetterSpacing: true,
+      ),
+      labelSmall: _polishStyle(
+        theme.labelSmall,
+        useWindowsFont: useWindowsFont,
+        clearLetterSpacing: true,
+      ),
+    );
+  }
+
+  static CupertinoThemeData? _cupertinoTheme({
+    required Brightness brightness,
+    required Color primaryColor,
+    required Color onSurfaceColor,
+    required bool useWindowsFont,
+  }) {
+    if (!useWindowsFont) return null;
+    return CupertinoThemeData(
+      brightness: brightness,
+      primaryColor: primaryColor,
+      textTheme: CupertinoTextThemeData(
+        textStyle: TextStyle(
+          fontFamily: windowsFontFamily,
+          fontFamilyFallback: windowsFontFallback,
+          color: onSurfaceColor,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      ),
+    );
+  }
+
+  static ListTileThemeData _listTileTheme({
+    required Color titleColor,
+    required Color subtitleColor,
+    required bool useWindowsFont,
+  }) {
+    return ListTileThemeData(
+      titleTextStyle: TextStyle(
+        fontSize: 15,
+        fontWeight: FontWeight.w500,
+        letterSpacing: useWindowsFont ? 0.0 : null,
+        color: titleColor,
+        fontFamily: useWindowsFont ? windowsFontFamily : null,
+        fontFamilyFallback: useWindowsFont ? windowsFontFallback : null,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
+      subtitleTextStyle: TextStyle(
+        fontSize: 12.5,
+        fontWeight: FontWeight.w400,
+        letterSpacing: useWindowsFont ? 0.0 : null,
+        color: subtitleColor,
+        fontFamily: useWindowsFont ? windowsFontFamily : null,
+        fontFamilyFallback: useWindowsFont ? windowsFontFallback : null,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
     );
   }
 
@@ -110,8 +200,22 @@ class AppTheme {
       scaffoldBackgroundColor: lightBackground,
     );
     return base.copyWith(
-      textTheme: _withTabularFigures(base.textTheme),
-      primaryTextTheme: _withTabularFigures(base.primaryTextTheme),
+      textTheme: _polishTextTheme(base.textTheme, useWindowsFont: useWindowsFont),
+      primaryTextTheme: _polishTextTheme(
+        base.primaryTextTheme,
+        useWindowsFont: useWindowsFont,
+      ),
+      cupertinoOverrideTheme: _cupertinoTheme(
+        brightness: Brightness.light,
+        primaryColor: appleBlue,
+        onSurfaceColor: const Color(0xFF1D1D1F),
+        useWindowsFont: useWindowsFont,
+      ),
+      listTileTheme: _listTileTheme(
+        titleColor: base.colorScheme.onSurface,
+        subtitleColor: lightSecondaryText,
+        useWindowsFont: useWindowsFont,
+      ),
       actionIconTheme: _actionIcons(),
       cardTheme: CardThemeData(
         color: lightSurface,
@@ -157,8 +261,22 @@ class AppTheme {
       scaffoldBackgroundColor: darkBackground,
     );
     return base.copyWith(
-      textTheme: _withTabularFigures(base.textTheme),
-      primaryTextTheme: _withTabularFigures(base.primaryTextTheme),
+      textTheme: _polishTextTheme(base.textTheme, useWindowsFont: useWindowsFont),
+      primaryTextTheme: _polishTextTheme(
+        base.primaryTextTheme,
+        useWindowsFont: useWindowsFont,
+      ),
+      cupertinoOverrideTheme: _cupertinoTheme(
+        brightness: Brightness.dark,
+        primaryColor: appleBlueDark,
+        onSurfaceColor: Colors.white,
+        useWindowsFont: useWindowsFont,
+      ),
+      listTileTheme: _listTileTheme(
+        titleColor: base.colorScheme.onSurface,
+        subtitleColor: darkSecondaryText,
+        useWindowsFont: useWindowsFont,
+      ),
       actionIconTheme: _actionIcons(),
       cardTheme: CardThemeData(
         color: darkSurface,

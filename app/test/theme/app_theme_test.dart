@@ -1,8 +1,7 @@
-import 'dart:ui' show FontFeature;
-
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isubscribe/core/theme/app_theme.dart';
+import 'package:isubscribe/l10n/app_localizations.dart';
 
 void main() {
   test('Windows theme uses Inter font with Microsoft YaHei fallback and tabular figures', () {
@@ -42,5 +41,45 @@ void main() {
         contains(const FontFeature.tabularFigures()),
       );
     }
+  });
+
+  testWidgets('Localized zh Windows theme preserves Inter + Microsoft YaHei UI and SwitchListTile styling', (tester) async {
+    late ThemeData resolvedTheme;
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        theme: AppTheme.dark(platform: TargetPlatform.windows),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) {
+              resolvedTheme = Theme.of(context);
+              return SwitchListTile(
+                title: const Text('首期特价 / 续费调价'),
+                value: false,
+                onChanged: (_) {},
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(resolvedTheme.textTheme.bodyLarge?.fontFamily, 'Inter');
+    expect(
+      resolvedTheme.textTheme.bodyLarge?.fontFamilyFallback,
+      ['Microsoft YaHei UI', 'Microsoft YaHei'],
+    );
+    expect(resolvedTheme.textTheme.bodyLarge?.letterSpacing, 0.0);
+    expect(resolvedTheme.textTheme.bodyMedium?.fontFamily, 'Inter');
+    expect(resolvedTheme.textTheme.bodyMedium?.letterSpacing, 0.0);
+    expect(
+      resolvedTheme.cupertinoOverrideTheme?.textTheme?.textStyle.fontFamily,
+      'Inter',
+    );
+    expect(resolvedTheme.listTileTheme.titleTextStyle?.fontSize, 15);
+    expect(resolvedTheme.listTileTheme.titleTextStyle?.fontFamily, 'Inter');
   });
 }
