@@ -531,6 +531,8 @@
       "failed": { "type": "int" }
     }
   },
+  "presetSourcesAutoUpdated": "订阅模板已自动更新",
+  "presetSourcesRefreshing": "正在更新…",
   "presetSourcesExportSaved": "示例 YAML 模板已保存",
   "presetSourcesCopiedSample": "示例 YAML 已复制到剪贴板",
   "customIconPickerTitle": "自定义图标",

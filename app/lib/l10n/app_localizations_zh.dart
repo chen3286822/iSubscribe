@@ -1159,6 +1159,12 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get presetSourcesAutoUpdated => '订阅模板已自动更新';
+
+  @override
+  String get presetSourcesRefreshing => '正在更新…';
+
+  @override
   String get presetSourcesExportSaved => '示例 YAML 模板已保存';
 
   @override

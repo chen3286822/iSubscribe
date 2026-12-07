@@ -239,20 +239,18 @@ class BrandIconCache {
       } catch (_) {}
     }
 
-    final candidates = <String>[
-      ?explicitUrl,
-      if (domain != null) ...[
-        'https://favicon.im/$domain?larger=true',
-        'https://$domain/apple-touch-icon.png',
-        'https://www.google.com/s2/favicons?domain=$domain&sz=128',
-        'https://$domain/favicon.ico',
-      ],
-    ];
+    final candidates = candidateUrlsFor(
+      explicitUrl: explicitUrl,
+      domain: domain,
+    );
 
     final seen = <String>{};
     for (final url in candidates) {
       if (!seen.add(url)) continue;
-      final bytes = await _tryDownload(url);
+      final timeout = url.endsWith('/apple-touch-icon.png')
+          ? const Duration(seconds: 3)
+          : const Duration(seconds: 5);
+      final bytes = await _tryDownload(url, timeout: timeout);
       if (bytes != null) {
         _memory[cacheKey] = bytes;
         _failedAt.remove(cacheKey);
@@ -270,7 +268,26 @@ class BrandIconCache {
     return null;
   }
 
-  Future<Uint8List?> _tryDownload(String url) async {
+  @visibleForTesting
+  static List<String> candidateUrlsFor({
+    String? explicitUrl,
+    String? domain,
+  }) {
+    return <String>[
+      ?explicitUrl,
+      if (domain != null) ...[
+        'https://$domain/apple-touch-icon.png',
+        'https://favicon.im/$domain?larger=true',
+        'https://www.google.com/s2/favicons?domain=$domain&sz=128',
+        'https://$domain/favicon.ico',
+      ],
+    ];
+  }
+
+  Future<Uint8List?> _tryDownload(
+    String url, {
+    Duration timeout = const Duration(seconds: 5),
+  }) async {
     try {
       final res = await http
           .get(
@@ -279,7 +296,7 @@ class BrandIconCache {
               'User-Agent': 'iSubscribe/1.0 (+https://github.com/chen3286822/iSubscribe)',
             },
           )
-          .timeout(const Duration(seconds: 5));
+          .timeout(timeout);
       if (res.statusCode == 200 && _isValidImageBytes(res.bodyBytes)) {
         return res.bodyBytes;
       }

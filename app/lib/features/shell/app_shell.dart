@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/presets/preset_source_service.dart';
 import '../../core/security/app_lock_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widget/widget_snapshot_service.dart';
@@ -30,7 +31,33 @@ class _AppShellState extends ConsumerState<AppShell> {
       if (!mounted) return;
       final db = ref.read(appDatabaseProvider);
       WidgetSnapshotService.syncFromDatabase(db);
+      _autoRefreshPresets();
     });
+  }
+
+  /// 启动时后台静默更新远程预设模板，完成后弹出短暂 toast。
+  Future<void> _autoRefreshPresets() async {
+    try {
+      final sources = await PresetSourceService.loadSources();
+      final hasRemote = sources.any(
+        (s) =>
+            s.enabled && s.type == PresetSourceType.remoteUrl && s.url != null,
+      );
+      if (!hasRemote) return;
+      final res =
+          await ref.read(presetCatalogProvider.notifier).refreshAllRemoteSources();
+      if (!mounted || res.okCount <= 0) return;
+      final l10n = AppLocalizations.of(context);
+      final messenger = ScaffoldMessenger.of(context);
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(l10n.presetSourcesAutoUpdated),
+          duration: const Duration(seconds: 2),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (_) {}
   }
 
   @override

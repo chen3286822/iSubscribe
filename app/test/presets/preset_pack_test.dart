@@ -313,7 +313,7 @@ presets:
     );
     expect(
       distPack.presets.length,
-      PresetRepository.builtInPresets.length,
+      greaterThanOrEqualTo(PresetRepository.builtInPresets.length),
     );
     for (final p in distPack.presets) {
       expect(

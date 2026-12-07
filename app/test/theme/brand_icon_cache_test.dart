@@ -193,4 +193,142 @@ void main() {
     expect(outWidth, 160);
     expect(outHeight, 160);
   });
+
+  test('BrandIconCache.candidateUrlsFor prioritizes apple-touch-icon.png before favicon.im', () {
+    final urls = BrandIconCache.candidateUrlsFor(domain: 'example.com');
+    expect(urls, [
+      'https://example.com/apple-touch-icon.png',
+      'https://favicon.im/example.com?larger=true',
+      'https://www.google.com/s2/favicons?domain=example.com&sz=128',
+      'https://example.com/favicon.ico',
+    ]);
+
+    final withExplicit = BrandIconCache.candidateUrlsFor(
+      explicitUrl: 'https://cdn.example.com/logo.png',
+      domain: 'example.com',
+    );
+    expect(withExplicit.first, 'https://cdn.example.com/logo.png');
+    expect(
+      withExplicit.indexOf('https://example.com/apple-touch-icon.png'),
+      lessThan(withExplicit.indexOf('https://favicon.im/example.com?larger=true')),
+    );
+  });
+
+  Future<Uint8List> buildTestPng(
+    int size,
+    void Function(ui.Canvas canvas, double s) paint,
+  ) async {
+    final recorder = ui.PictureRecorder();
+    final canvas = ui.Canvas(
+      recorder,
+      Rect.fromLTWH(0, 0, size.toDouble(), size.toDouble()),
+    );
+    paint(canvas, size.toDouble());
+    final pic = recorder.endRecording();
+    final img = await pic.toImage(size, size);
+    final raw = await img.toByteData(format: ui.ImageByteFormat.png);
+    pic.dispose();
+    img.dispose();
+    return raw!.buffer.asUint8List();
+  }
+
+  testWidgets('analyzeBrandIcon classifies opaque square, pre-rounded, solid circle, and cutout icons', (tester) async {
+    late BrandIconFitInfo squareFit;
+    late BrandIconFitInfo roundedFit;
+    late BrandIconFitInfo circleFit;
+    late BrandIconFitInfo cutoutFit;
+
+    await tester.runAsync(() async {
+      // 1. 32x32 opaque square
+      final squareBytes = await buildTestPng(32, (canvas, s) {
+        canvas.drawRect(
+          Rect.fromLTWH(0, 0, s, s),
+          ui.Paint()..color = const Color(0xFF1E88E5),
+        );
+      });
+      squareFit = await analyzeBrandIcon(squareBytes);
+
+      // 2. 32x32 pre-rounded squircle (transparent corners, r = 6)
+      final roundedBytes = await buildTestPng(32, (canvas, s) {
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(0, 0, s, s),
+            const Radius.circular(6),
+          ),
+          ui.Paint()..color = const Color(0xFFE53935),
+        );
+      });
+      roundedFit = await analyzeBrandIcon(roundedBytes);
+
+      // 3. 48x48 solid circle badge
+      final circleBytes = await buildTestPng(48, (canvas, s) {
+        canvas.drawCircle(
+          Offset(s / 2, s / 2),
+          s / 2,
+          ui.Paint()..color = const Color(0xFF00D065),
+        );
+      });
+      circleFit = await analyzeBrandIcon(circleBytes);
+
+      // 4. 32x32 small centered cutout logo (< 40% fill)
+      final cutoutBytes = await buildTestPng(32, (canvas, s) {
+        canvas.drawRect(
+          Rect.fromLTWH(s * 0.25, s * 0.35, s * 0.5, s * 0.3),
+          ui.Paint()..color = const Color(0xFF24292F),
+        );
+      });
+      cutoutFit = await analyzeBrandIcon(cutoutBytes);
+    });
+
+    expect(squareFit.mode, BrandIconFillMode.fullBleed);
+    expect(squareFit.backdropColor?.toARGB32(), 0xFF1E88E5);
+
+    expect(roundedFit.mode, BrandIconFillMode.fullBleed);
+    expect(roundedFit.backdropColor?.toARGB32(), 0xFFE53935);
+    expect(roundedFit.cropScale, greaterThanOrEqualTo(1.0));
+
+    expect(circleFit.mode, BrandIconFillMode.fullBleed);
+    expect(circleFit.backdropColor?.toARGB32(), 0xFF00D065);
+
+    expect(cutoutFit.mode, BrandIconFillMode.cutoutTile);
+  });
+
+  testWidgets('BrandSquircle renders 32x32 pre-rounded icon with BoxFit.cover and zero white padding', (tester) async {
+    late Uint8List roundedBytes;
+    await tester.runAsync(() async {
+      roundedBytes = await buildTestPng(32, (canvas, s) {
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(0, 0, s, s),
+            const Radius.circular(6),
+          ),
+          ui.Paint()..color = const Color(0xFFE53935),
+        );
+      });
+      await analyzeBrandIcon(roundedBytes);
+    });
+
+    BrandIconCache.instance.putMemoryForTest('www.qidian.com', roundedBytes);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: BrandSquircle(
+            iconName: 'book',
+            brandColorHex: '#D32F2F',
+            serviceUrl: 'https://www.qidian.com',
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final image = tester.widget<Image>(find.byType(Image));
+    expect(image.fit, BoxFit.cover);
+
+    final container = tester.widget<Container>(find.byType(Container).first);
+    expect(container.padding, EdgeInsets.zero);
+    final decoration = container.decoration! as BoxDecoration;
+    expect(decoration.color?.toARGB32(), 0xFFE53935);
+  });
 }

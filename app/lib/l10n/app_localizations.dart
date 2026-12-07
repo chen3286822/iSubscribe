@@ -2229,6 +2229,18 @@ abstract class AppLocalizations {
   /// **'已更新 {ok} 个远程源（失败 {failed} 个）'**
   String presetSourcesRefreshResult(int ok, int failed);
 
+  /// No description provided for @presetSourcesAutoUpdated.
+  ///
+  /// In zh, this message translates to:
+  /// **'订阅模板已自动更新'**
+  String get presetSourcesAutoUpdated;
+
+  /// No description provided for @presetSourcesRefreshing.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在更新…'**
+  String get presetSourcesRefreshing;
+
   /// No description provided for @presetSourcesExportSaved.
   ///
   /// In zh, this message translates to:

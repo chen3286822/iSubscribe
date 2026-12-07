@@ -530,6 +530,8 @@
       "failed": { "type": "int" }
     }
   },
+  "presetSourcesAutoUpdated": "Preset templates updated",
+  "presetSourcesRefreshing": "Updating…",
   "presetSourcesExportSaved": "Sample YAML template saved",
   "presetSourcesCopiedSample": "Sample YAML copied to clipboard",
   "customIconPickerTitle": "Custom Icon",

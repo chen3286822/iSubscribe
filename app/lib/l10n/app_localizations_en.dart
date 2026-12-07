@@ -1189,6 +1189,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get presetSourcesAutoUpdated => 'Preset templates updated';
+
+  @override
+  String get presetSourcesRefreshing => 'Updating…';
+
+  @override
   String get presetSourcesExportSaved => 'Sample YAML template saved';
 
   @override

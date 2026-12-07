@@ -207,13 +207,38 @@ class PresetSourceService {
   }
 
   static Future<String> _fetchText(http.Client client, Uri uri) async {
-    final res = await client
-        .get(uri, headers: {'Accept': 'text/yaml, application/json, */*'})
-        .timeout(const Duration(seconds: 15));
-    if (res.statusCode < 200 || res.statusCode >= 300) {
-      throw Exception('HTTP ${res.statusCode} (${uri.toString()})');
+    // jsDelivr 在部分网络环境下较慢/不稳定：依次尝试镜像域名，并放宽超时。
+    final candidates = <Uri>[uri];
+    if (uri.host == 'cdn.jsdelivr.net') {
+      for (final host in ['fastly.jsdelivr.net', 'gcore.jsdelivr.net']) {
+        candidates.add(uri.replace(host: host));
+      }
+      final m = RegExp(r'^/gh/([^/@]+)/([^/@]+)@([^/]+)/(.+)$')
+          .firstMatch(uri.path);
+      if (m != null) {
+        candidates.add(Uri.parse(
+          'https://raw.githubusercontent.com/${m[1]}/${m[2]}/${m[3]}/${m[4]}',
+        ));
+      }
     }
-    return utf8.decode(res.bodyBytes);
+
+    Object? lastError;
+    for (final u in candidates) {
+      for (var attempt = 0; attempt < 2; attempt++) {
+        try {
+          final res = await client
+              .get(u, headers: {'Accept': 'text/yaml, application/json, */*'})
+              .timeout(const Duration(seconds: 25));
+          if (res.statusCode < 200 || res.statusCode >= 300) {
+            throw Exception('HTTP ${res.statusCode} (${u.toString()})');
+          }
+          return utf8.decode(res.bodyBytes);
+        } catch (e) {
+          lastError = e;
+        }
+      }
+    }
+    throw lastError ?? Exception('Failed to fetch ${uri.toString()}');
   }
 
   /// Fetches a remote YAML/JSON preset pack and resolves up to 1 level of

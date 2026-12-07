@@ -23,6 +23,8 @@ class PresetSourcesScreen extends ConsumerStatefulWidget {
 
 class _PresetSourcesScreenState extends ConsumerState<PresetSourcesScreen> {
   bool _busy = false;
+  bool _refreshingAll = false;
+  String? _refreshingId;
 
   String _formatTime(int ms) {
     final dt = DateTime.fromMillisecondsSinceEpoch(ms);
@@ -189,7 +191,10 @@ class _PresetSourcesScreenState extends ConsumerState<PresetSourcesScreen> {
   }
 
   Future<void> _refreshAll(AppLocalizations l10n) async {
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _refreshingAll = true;
+    });
     try {
       final res = await ref
           .read(presetCatalogProvider.notifier)
@@ -204,7 +209,12 @@ class _PresetSourcesScreenState extends ConsumerState<PresetSourcesScreen> {
         );
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _refreshingAll = false;
+        });
+      }
     }
   }
 
@@ -335,8 +345,20 @@ class _PresetSourcesScreenState extends ConsumerState<PresetSourcesScreen> {
                         if (hasRemote)
                           OutlinedButton.icon(
                             onPressed: _busy ? null : () => _refreshAll(l10n),
-                            icon: const Icon(CupertinoIcons.refresh, size: 16),
-                            label: Text(l10n.presetSourcesRefreshAll),
+                            icon: _refreshingAll
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(CupertinoIcons.refresh, size: 16),
+                            label: Text(
+                              _refreshingAll
+                                  ? l10n.presetSourcesRefreshing
+                                  : l10n.presetSourcesRefreshAll,
+                            ),
                           ),
                       ],
                     ),
@@ -568,14 +590,25 @@ class _PresetSourcesScreenState extends ConsumerState<PresetSourcesScreen> {
                             if (source.type == PresetSourceType.remoteUrl)
                               IconButton(
                                 tooltip: l10n.refreshRates,
-                                icon: const Icon(
-                                  CupertinoIcons.refresh,
-                                  size: 18,
-                                ),
+                                icon: _refreshingId == source.id
+                                    ? const SizedBox(
+                                        width: 18,
+                                        height: 18,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      )
+                                    : const Icon(
+                                        CupertinoIcons.refresh,
+                                        size: 18,
+                                      ),
                                 onPressed: _busy
                                     ? null
                                     : () async {
-                                        setState(() => _busy = true);
+                                        setState(() {
+                                          _busy = true;
+                                          _refreshingId = source.id;
+                                        });
                                         try {
                                           await ref
                                               .read(
@@ -584,7 +617,10 @@ class _PresetSourcesScreenState extends ConsumerState<PresetSourcesScreen> {
                                               .refreshSource(source.id);
                                         } finally {
                                           if (mounted) {
-                                            setState(() => _busy = false);
+                                            setState(() {
+                                              _busy = false;
+                                              _refreshingId = null;
+                                            });
                                           }
                                         }
                                       },
