@@ -165,14 +165,17 @@ class _BrandSquircleState extends State<BrandSquircle> {
     final isMicro = widget.size <= 24;
     final radius = BorderRadius.circular(widget.size * 0.27);
     final bytes = _fetchedBytes;
+    final isCustomDataIcon = BrandIconCache.isDataImageUrl(widget.iconUrl);
 
     if (bytes != null) {
       return Container(
         width: widget.size,
         height: widget.size,
-        padding: EdgeInsets.all(widget.size * (isMicro ? 0.08 : 0.14)),
+        padding: isCustomDataIcon
+            ? EdgeInsets.zero
+            : EdgeInsets.all(widget.size * (isMicro ? 0.08 : 0.14)),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: isCustomDataIcon ? bg : Colors.white,
           borderRadius: radius,
           border: Border.all(
             color: const Color(0x18000000),
@@ -187,10 +190,12 @@ class _BrandSquircleState extends State<BrandSquircle> {
           ],
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(widget.size * 0.16),
+          borderRadius: isCustomDataIcon
+              ? radius
+              : BorderRadius.circular(widget.size * 0.16),
           child: Image.memory(
             bytes,
-            fit: BoxFit.contain,
+            fit: isCustomDataIcon ? BoxFit.cover : BoxFit.contain,
             errorBuilder: (_, _, _) => Icon(
               iconForName(widget.iconName),
               color: bg,
