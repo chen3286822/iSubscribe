@@ -3,7 +3,7 @@ set -euo pipefail
 
 usage() {
   cat <<'EOF'
-Usage: ./build-ios.sh [MODE]
+Usage: ./deploy/build-ios.sh [MODE]
 
 Modes:
   --no-codesign   (default) Build unsigned Release Runner.app and package Payload into
@@ -40,7 +40,8 @@ if ! command -v flutter >/dev/null 2>&1; then
   exit 1
 fi
 
-ROOT_DIR="$(cd "$(dirname "$0")" && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 APP_DIR="$ROOT_DIR/app"
 
 if [[ ! -f "$APP_DIR/pubspec.yaml" ]]; then
