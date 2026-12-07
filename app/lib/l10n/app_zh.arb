@@ -541,5 +541,15 @@
   "customIconFromCamera": "现场拍照",
   "customIconRemove": "移除自定义图标",
   "customIconCropHint": "导入的图片会自动按中心裁剪并缩放为图标",
-  "customIconProcessFailed": "无法处理所选图片，请换一张重试"
+  "customIconProcessFailed": "无法处理所选图片，请换一张重试",
+  "autoFetchIconsTitle": "自动联网获取品牌图标",
+  "autoFetchIconsSubtitle": "开启后将向服务官网或公共图标代理请求目标域名的图标并本地缓存",
+  "aboutSection": "关于与合规",
+  "privacyPolicyTitle": "隐私与数据说明",
+  "privacyPolicySubtitle": "本地优先零追踪 · 可选联网功能流向",
+  "privacyPolicyBody": "iSubscribe 默认采用纯本地 SQLite 存储，开发者不收集任何个人数据、埋点或使用分析。\n\n仅当您主动启用对应功能时才会发起网络请求：\n• NAS / WebDAV 同步：仅连接您自己配置的服务器；\n• 汇率更新：请求 ExchangeRate-API 公开汇率；\n• 品牌图标自动获取：按服务域名请求站点或公共图标代理（可在上方开关关闭）；\n• 远程预设源：仅拉取您主动订阅的模板地址；\n• AI 账单识别：仅将您手动提交的文本/截图发送至您配置的 LLM 接口。",
+  "openSourceLicensesTitle": "开源软件许可",
+  "openSourceLicensesSubtitle": "GNU AGPL-3.0 · 含 Inter (SIL OFL 1.1) 等组件声明",
+  "fxAttributionTitle": "汇率数据来源",
+  "fxAttributionSubtitle": "Rates By Exchange Rate API (exchangerate-api.com)"
 }

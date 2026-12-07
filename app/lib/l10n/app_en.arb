@@ -540,5 +540,15 @@
   "customIconFromCamera": "Take Photo",
   "customIconRemove": "Remove Custom Icon",
   "customIconCropHint": "Imported images are automatically center-cropped and scaled",
-  "customIconProcessFailed": "Could not process the selected image. Please try another."
+  "customIconProcessFailed": "Could not process the selected image. Please try another.",
+  "autoFetchIconsTitle": "Auto-Fetch Brand Icons",
+  "autoFetchIconsSubtitle": "Fetches logos by service domain from vendor sites or public favicon proxies and caches them locally",
+  "aboutSection": "About & Compliance",
+  "privacyPolicyTitle": "Privacy & Data Notice",
+  "privacyPolicySubtitle": "Local-first zero tracking · Optional network flows",
+  "privacyPolicyBody": "iSubscribe stores your data locally in SQLite by default. The developer collects zero telemetry, analytics, or personal data.\n\nNetwork requests occur only for features you enable:\n• NAS / WebDAV Sync: connects strictly to your configured server;\n• Exchange Rates: fetches public rates from ExchangeRate-API;\n• Brand Icon Auto-Fetch: requests icons by service domain (can be disabled above);\n• Remote Presets: fetches only URLs you explicitly subscribe to;\n• AI Bill Parsing: sends selected text/screenshots only to your configured LLM endpoint.",
+  "openSourceLicensesTitle": "Open Source Licenses",
+  "openSourceLicensesSubtitle": "GNU AGPL-3.0 · Includes Inter (SIL OFL 1.1) and third-party notices",
+  "fxAttributionTitle": "Exchange Rate Data",
+  "fxAttributionSubtitle": "Rates By Exchange Rate API (exchangerate-api.com)"
 }

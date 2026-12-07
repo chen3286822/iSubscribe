@@ -62,8 +62,7 @@ import 'app_localizations_zh.dart';
 /// be consistent with the languages listed in the AppLocalizations.supportedLocales
 /// property.
 abstract class AppLocalizations {
-  AppLocalizations(String locale)
-    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+  AppLocalizations(String locale) : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -71,8 +70,7 @@ abstract class AppLocalizations {
     return Localizations.of<AppLocalizations>(context, AppLocalizations)!;
   }
 
-  static const LocalizationsDelegate<AppLocalizations> delegate =
-      _AppLocalizationsDelegate();
+  static const LocalizationsDelegate<AppLocalizations> delegate = _AppLocalizationsDelegate();
 
   /// A list of this localizations delegate along with the default localizations
   /// delegates.
@@ -83,16 +81,15 @@ abstract class AppLocalizations {
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
   /// of delegates is preferred or required.
-  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
-      <LocalizationsDelegate<dynamic>>[
-        delegate,
-        ...GlobalMaterialLocalizations.delegates,
-      ];
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates = <LocalizationsDelegate<dynamic>>[
+    delegate,
+    ...GlobalMaterialLocalizations.delegates,
+  ];
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
     Locale('en'),
-    Locale('zh'),
+    Locale('zh')
   ];
 
   /// No description provided for @appTitle.
@@ -1833,23 +1830,13 @@ abstract class AppLocalizations {
   ///
   /// In zh, this message translates to:
   /// **'{activeTier} 至 {activeDate} · 接力 {nextTier} 至 {nextDate}'**
-  String tierListSummaryTwo(
-    String activeTier,
-    String activeDate,
-    String nextTier,
-    String nextDate,
-  );
+  String tierListSummaryTwo(String activeTier, String activeDate, String nextTier, String nextDate);
 
   /// No description provided for @tierListSummaryMany.
   ///
   /// In zh, this message translates to:
   /// **'{activeTier} 至 {activeDate} · 共 {count} 级 · 最终至 {finalDate}'**
-  String tierListSummaryMany(
-    String activeTier,
-    String activeDate,
-    int count,
-    String finalDate,
-  );
+  String tierListSummaryMany(String activeTier, String activeDate, int count, String finalDate);
 
   /// No description provided for @tierRenewSheetTitle.
   ///
@@ -2005,13 +1992,7 @@ abstract class AppLocalizations {
   ///
   /// In zh, this message translates to:
   /// **'云端版本 v{version} · 订阅 {subs} 项（生效中 {active} 项）· 历史流水 {records} 条 · 分类 {categories} 个'**
-  String nasCloudSummary(
-    int version,
-    int subs,
-    int active,
-    int records,
-    int categories,
-  );
+  String nasCloudSummary(int version, int subs, int active, int records, int categories);
 
   /// No description provided for @nasLastSyncAt.
   ///
@@ -2294,10 +2275,69 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'无法处理所选图片，请换一张重试'**
   String get customIconProcessFailed;
+
+  /// No description provided for @autoFetchIconsTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动联网获取品牌图标'**
+  String get autoFetchIconsTitle;
+
+  /// No description provided for @autoFetchIconsSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'开启后将向服务官网或公共图标代理请求目标域名的图标并本地缓存'**
+  String get autoFetchIconsSubtitle;
+
+  /// No description provided for @aboutSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'关于与合规'**
+  String get aboutSection;
+
+  /// No description provided for @privacyPolicyTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'隐私与数据说明'**
+  String get privacyPolicyTitle;
+
+  /// No description provided for @privacyPolicySubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'本地优先零追踪 · 可选联网功能流向'**
+  String get privacyPolicySubtitle;
+
+  /// No description provided for @privacyPolicyBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'iSubscribe 默认采用纯本地 SQLite 存储，开发者不收集任何个人数据、埋点或使用分析。\n\n仅当您主动启用对应功能时才会发起网络请求：\n• NAS / WebDAV 同步：仅连接您自己配置的服务器；\n• 汇率更新：请求 ExchangeRate-API 公开汇率；\n• 品牌图标自动获取：按服务域名请求站点或公共图标代理（可在上方开关关闭）；\n• 远程预设源：仅拉取您主动订阅的模板地址；\n• AI 账单识别：仅将您手动提交的文本/截图发送至您配置的 LLM 接口。'**
+  String get privacyPolicyBody;
+
+  /// No description provided for @openSourceLicensesTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'开源软件许可'**
+  String get openSourceLicensesTitle;
+
+  /// No description provided for @openSourceLicensesSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'GNU AGPL-3.0 · 含 Inter (SIL OFL 1.1) 等组件声明'**
+  String get openSourceLicensesSubtitle;
+
+  /// No description provided for @fxAttributionTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'汇率数据来源'**
+  String get fxAttributionTitle;
+
+  /// No description provided for @fxAttributionSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'Rates By Exchange Rate API (exchangerate-api.com)'**
+  String get fxAttributionSubtitle;
 }
 
-class _AppLocalizationsDelegate
-    extends LocalizationsDelegate<AppLocalizations> {
+class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
   const _AppLocalizationsDelegate();
 
   @override
@@ -2306,26 +2346,25 @@ class _AppLocalizationsDelegate
   }
 
   @override
-  bool isSupported(Locale locale) =>
-      <String>['en', 'zh'].contains(locale.languageCode);
+  bool isSupported(Locale locale) => <String>['en', 'zh'].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;
 }
 
 AppLocalizations lookupAppLocalizations(Locale locale) {
+
+
   // Lookup logic when only language code is specified.
   switch (locale.languageCode) {
-    case 'en':
-      return AppLocalizationsEn();
-    case 'zh':
-      return AppLocalizationsZh();
+    case 'en': return AppLocalizationsEn();
+    case 'zh': return AppLocalizationsZh();
   }
 
   throw FlutterError(
     'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
     'an issue with the localizations generation tool. Please file an issue '
     'on GitHub with a reproducible sample app and the gen-l10n configuration '
-    'that was used.',
+    'that was used.'
   );
 }

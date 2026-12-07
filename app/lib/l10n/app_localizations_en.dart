@@ -1222,4 +1222,39 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get customIconProcessFailed =>
       'Could not process the selected image. Please try another.';
+
+  @override
+  String get autoFetchIconsTitle => 'Auto-Fetch Brand Icons';
+
+  @override
+  String get autoFetchIconsSubtitle =>
+      'Fetches logos by service domain from vendor sites or public favicon proxies and caches them locally';
+
+  @override
+  String get aboutSection => 'About & Compliance';
+
+  @override
+  String get privacyPolicyTitle => 'Privacy & Data Notice';
+
+  @override
+  String get privacyPolicySubtitle =>
+      'Local-first zero tracking · Optional network flows';
+
+  @override
+  String get privacyPolicyBody =>
+      'iSubscribe stores your data locally in SQLite by default. The developer collects zero telemetry, analytics, or personal data.\n\nNetwork requests occur only for features you enable:\n• NAS / WebDAV Sync: connects strictly to your configured server;\n• Exchange Rates: fetches public rates from ExchangeRate-API;\n• Brand Icon Auto-Fetch: requests icons by service domain (can be disabled above);\n• Remote Presets: fetches only URLs you explicitly subscribe to;\n• AI Bill Parsing: sends selected text/screenshots only to your configured LLM endpoint.';
+
+  @override
+  String get openSourceLicensesTitle => 'Open Source Licenses';
+
+  @override
+  String get openSourceLicensesSubtitle =>
+      'GNU AGPL-3.0 · Includes Inter (SIL OFL 1.1) and third-party notices';
+
+  @override
+  String get fxAttributionTitle => 'Exchange Rate Data';
+
+  @override
+  String get fxAttributionSubtitle =>
+      'Rates By Exchange Rate API (exchangerate-api.com)';
 }

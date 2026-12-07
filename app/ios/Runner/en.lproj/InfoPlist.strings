@@ -1,0 +1,4 @@
+"NSFaceIDUsageDescription" = "Use Face ID to unlock and protect your personal subscription records.";
+"NSCameraUsageDescription" = "Used to take a photo for customizing a subscription service icon.";
+"NSPhotoLibraryUsageDescription" = "Used to select an image from your photo library for a custom subscription icon or receipt parsing.";
+"NSLocalNetworkUsageDescription" = "Used to connect to your self-hosted NAS sync server on your local network or virtual private network (e.g., Tailscale).";

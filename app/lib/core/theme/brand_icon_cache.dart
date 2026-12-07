@@ -18,6 +18,7 @@ class BrandIconCache {
   final Map<String, Future<Uint8List?>> _inflight = {};
   final Map<String, Set<VoidCallback>> _listeners = {};
   String? _cacheDirPath;
+  bool autoFetchEnabled = true;
 
   static const Duration _failureCooldown = Duration(seconds: 60);
 
@@ -237,6 +238,10 @@ class BrandIconCache {
           return bytes;
         }
       } catch (_) {}
+    }
+
+    if (!autoFetchEnabled) {
+      return null;
     }
 
     final candidates = candidateUrlsFor(

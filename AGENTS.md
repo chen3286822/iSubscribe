@@ -55,7 +55,7 @@ app/                    # Flutter 全端客户端（目标平台：ios, windows,
 
 ## 3. 开发环境约定（Windows 主机）
 
-- **避免中文用户名路径污染**：若本机用户目录包含非 ASCII 字符（例如 `C:\Users\陈飞飞`），Go 与 Flutter 工具链及包缓存应安装并配置到纯英文目录（推荐 `E:\Dev\`）：
+- **避免中文用户名路径污染**：若本机用户目录包含非 ASCII 字符（例如 `C:\Users\<中文用户名>`），Go 与 Flutter 工具链及包缓存应安装并配置到纯英文目录（推荐 `E:\Dev\`）：
   - `GOROOT=E:\Dev\go`、`GOPATH=E:\Dev\gopath`、`GOCACHE=E:\Dev\gocache`
   - `FLUTTER_ROOT=E:\Dev\flutter`、`PUB_CACHE=E:\Dev\pub-cache`
   - `TEMP=E:\Dev\tmp`、`TMP=E:\Dev\tmp`（防止 `dart run build_runner` 编译 AOT builder 时因系统临时目录含中文路径报错）

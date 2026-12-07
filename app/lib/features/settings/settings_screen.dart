@@ -75,6 +75,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final syncState = ref.watch(syncControllerProvider);
     final settings = ref.watch(userSettingsStreamProvider).asData?.value;
     final security = ref.watch(securityControllerProvider);
+    final autoFetchIcons = ref.watch(autoFetchIconsProvider);
     final themeMode = ref.watch(themeModeProvider);
     final locale = ref.watch(localeProvider);
 
@@ -389,6 +390,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     }
                   },
                 ),
+                const Divider(height: 1),
+                SwitchListTile(
+                  title: Text(l10n.autoFetchIconsTitle),
+                  subtitle: Text(l10n.autoFetchIconsSubtitle),
+                  value: autoFetchIcons,
+                  onChanged: (on) => ref
+                      .read(autoFetchIconsProvider.notifier)
+                      .setEnabled(on),
+                ),
               ],
             ),
           ),
@@ -445,6 +455,57 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       }
                     },
                   ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 18),
+
+          // 7. About & Compliance
+          _SectionTitle(l10n.aboutSection),
+          Card(
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(CupertinoIcons.shield),
+                  title: Text(l10n.privacyPolicyTitle),
+                  subtitle: Text(l10n.privacyPolicySubtitle),
+                  trailing: const Icon(CupertinoIcons.chevron_forward, size: 16),
+                  onTap: () => showDialog<void>(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: Text(l10n.privacyPolicyTitle),
+                      content: SingleChildScrollView(
+                        child: Text(l10n.privacyPolicyBody),
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          child: Text(l10n.confirm),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(CupertinoIcons.doc_text),
+                  title: Text(l10n.openSourceLicensesTitle),
+                  subtitle: Text(l10n.openSourceLicensesSubtitle),
+                  trailing: const Icon(CupertinoIcons.chevron_forward, size: 16),
+                  onTap: () => showLicensePage(
+                    context: context,
+                    applicationName: 'iSubscribe',
+                    applicationVersion: '1.0.0',
+                    applicationLegalese:
+                        'GNU AGPL-3.0 · Dual-Licensed · Copyright © 2026 chen3286822',
+                  ),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(CupertinoIcons.globe),
+                  title: Text(l10n.fxAttributionTitle),
+                  subtitle: Text(l10n.fxAttributionSubtitle),
                 ),
               ],
             ),

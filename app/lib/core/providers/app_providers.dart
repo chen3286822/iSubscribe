@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../sync/sync_controller.dart';
 import '../database/app_database.dart';
 import '../domain/currency_converter.dart';
+import '../theme/brand_icon_cache.dart';
 
 // --- Stream Providers ---
 
@@ -152,4 +153,32 @@ class LocaleController extends Notifier<Locale> {
 
 final localeProvider = NotifierProvider<LocaleController, Locale>(
   LocaleController.new,
+);
+
+class AutoFetchIconsController extends Notifier<bool> {
+  static const _key = 'pref_auto_fetch_icons';
+
+  @override
+  bool build() {
+    _load();
+    return BrandIconCache.instance.autoFetchEnabled;
+  }
+
+  Future<void> _load() async {
+    final prefs = await SharedPreferences.getInstance();
+    final enabled = prefs.getBool(_key) ?? true;
+    BrandIconCache.instance.autoFetchEnabled = enabled;
+    state = enabled;
+  }
+
+  Future<void> setEnabled(bool enabled) async {
+    BrandIconCache.instance.autoFetchEnabled = enabled;
+    state = enabled;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_key, enabled);
+  }
+}
+
+final autoFetchIconsProvider = NotifierProvider<AutoFetchIconsController, bool>(
+  AutoFetchIconsController.new,
 );

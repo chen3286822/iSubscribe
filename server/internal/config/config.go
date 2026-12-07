@@ -20,6 +20,7 @@ type Config struct {
 	ExchangeRateURL            string
 	NotifyCheckIntervalMinutes int
 	IMAPScanTickMinutes        int
+	CORSAllowOrigins           string
 	Version                    string
 }
 
@@ -34,6 +35,7 @@ func Load() (Config, error) {
 		ExchangeRateURL:            getEnv("EXCHANGE_RATE_URL", "https://open.er-api.com/v6/latest/USD"),
 		NotifyCheckIntervalMinutes: parseIntEnv("NOTIFY_CHECK_INTERVAL_MINUTES", 60),
 		IMAPScanTickMinutes:        parseIntEnv("IMAP_SCAN_TICK_MINUTES", 15),
+		CORSAllowOrigins:           getEnv("CORS_ALLOW_ORIGINS", "*"),
 		Version:                    "2.0.0",
 	}
 

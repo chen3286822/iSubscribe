@@ -151,3 +151,68 @@ func TestEndToEndRouterFlow(t *testing.T) {
 	}
 	_ = draftRes.Body.Close()
 }
+
+func TestRouterCORSAllowlistAndAuthRateLimit(t *testing.T) {
+	conn, err := db.Open(filepath.Join(t.TempDir(), "sec.db"))
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	defer func() { _ = conn.Close() }()
+
+	authSvc := auth.NewService(conn, "sec-test-secret-key-minimum-32-chars", true, "2.0.0-sec")
+	syncSvc := syncpkg.NewService(conn)
+	ratesSvc := rates.NewService(conn, "", 12)
+	icsSvc := ics.NewService(conn)
+	notifierSvc := notifier.NewService(conn, 60)
+	imapSvc := imapscan.NewService(conn, 15)
+
+	srv := httptest.NewServer(NewRouterWithOptions(authSvc, syncSvc, ratesSvc, icsSvc, notifierSvc, imapSvc, RouterOptions{
+		CORSAllowOrigins: "https://app.example.com, https://nas.local",
+		AuthRateLimit:    2,
+	}))
+	defer srv.Close()
+
+	// Allowed origin gets echoed back.
+	reqAllowed, _ := http.NewRequest(http.MethodGet, srv.URL+"/api/v1/health", nil)
+	reqAllowed.Header.Set("Origin", "https://app.example.com")
+	resAllowed, err := http.DefaultClient.Do(reqAllowed)
+	if err != nil {
+		t.Fatalf("allowed origin request failed: %v", err)
+	}
+	if got := resAllowed.Header.Get("Access-Control-Allow-Origin"); got != "https://app.example.com" {
+		t.Fatalf("expected allowed origin header, got %q", got)
+	}
+	_ = resAllowed.Body.Close()
+
+	// Disallowed origin does not receive Access-Control-Allow-Origin.
+	reqBlocked, _ := http.NewRequest(http.MethodGet, srv.URL+"/api/v1/health", nil)
+	reqBlocked.Header.Set("Origin", "https://evil.example.org")
+	resBlocked, err := http.DefaultClient.Do(reqBlocked)
+	if err != nil {
+		t.Fatalf("disallowed origin request failed: %v", err)
+	}
+	if got := resBlocked.Header.Get("Access-Control-Allow-Origin"); got != "" {
+		t.Fatalf("expected empty CORS header for disallowed origin, got %q", got)
+	}
+	_ = resBlocked.Body.Close()
+
+	// Auth rate limiter returns 429 after exceeding limit (2 requests/min).
+	for i := 0; i < 2; i++ {
+		res, err := http.Post(srv.URL+"/api/v1/auth/login", "application/json", bytes.NewBufferString(`{}`))
+		if err != nil {
+			t.Fatalf("login attempt %d failed: %v", i, err)
+		}
+		_ = res.Body.Close()
+		if res.StatusCode == http.StatusTooManyRequests {
+			t.Fatalf("unexpected 429 on attempt %d", i)
+		}
+	}
+	resLimited, err := http.Post(srv.URL+"/api/v1/auth/login", "application/json", bytes.NewBufferString(`{}`))
+	if err != nil {
+		t.Fatalf("rate-limited login request failed: %v", err)
+	}
+	_ = resLimited.Body.Close()
+	if resLimited.StatusCode != http.StatusTooManyRequests {
+		t.Fatalf("expected 429 Too Many Requests, got %d", resLimited.StatusCode)
+	}
+}

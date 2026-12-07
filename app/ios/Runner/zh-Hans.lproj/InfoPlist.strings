@@ -1,0 +1,4 @@
+"NSFaceIDUsageDescription" = "使用 Face ID 解锁以保护您的个人订阅账单隐私";
+"NSCameraUsageDescription" = "用于拍摄照片以自定义订阅服务的显示图标";
+"NSPhotoLibraryUsageDescription" = "用于从相册选择图片以自定义订阅服务的显示图标或识别账单截图";
+"NSLocalNetworkUsageDescription" = "用于连接本地局域网或虚拟组网（如 Tailscale）中的自托管 NAS 同步服务";
