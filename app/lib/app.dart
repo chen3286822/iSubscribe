@@ -12,6 +12,7 @@ import 'features/dashboard/dashboard_screen.dart';
 import 'features/settings/ai_settings_screen.dart';
 import 'features/settings/imap_settings_screen.dart';
 import 'features/settings/notifier_settings_screen.dart';
+import 'features/settings/preset_sources_screen.dart';
 import 'features/settings/settings_screen.dart';
 import 'features/shell/app_shell.dart';
 import 'features/subscriptions/ai_import_screen.dart';
@@ -110,6 +111,10 @@ final _routerProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: 'imap',
                     builder: (_, _) => const ImapSettingsScreen(),
+                  ),
+                  GoRoute(
+                    path: 'presets',
+                    builder: (_, _) => const PresetSourcesScreen(),
                   ),
                 ],
               ),

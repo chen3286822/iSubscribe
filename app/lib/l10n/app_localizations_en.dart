@@ -528,8 +528,22 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get recordInitialPaymentLabel =>
-      'Also log initial payment in billing history';
+  String get recordInitialPaymentLabel => 'Also log first payment as paid';
+
+  @override
+  String get recordInitialPaymentSubtitle =>
+      'Logs a paid entry on the start date for Analytics history; leave off when migrating older subscriptions';
+
+  @override
+  String get morePricingOptionsTitle => 'More Billing & Sharing Options';
+
+  @override
+  String get morePricingOptionsHint =>
+      'Intro price, vouchers, family sharing, initial log';
+
+  @override
+  String get enableCustomMultiTierSwitch =>
+      'Enable stacked multi-tier queue (e.g. SVIP + VIP)';
 
   @override
   String get fetchIconTooltip => 'Fetch product logo from official website';
@@ -1068,4 +1082,138 @@ class AppLocalizationsEn extends AppLocalizations {
   String icsSetupGuideBody(String url) {
     return 'Your .ics feed URL:\n$url\n\n1. Windows (New Outlook / Win11 Calendar):\nOpen Calendar → Add calendar → Subscribe from web → Paste URL.\nNote: New Outlook fetches feeds via Microsoft cloud servers, so it requires a public HTTPS URL. LAN (192.168.x.x) or Tailscale (100.x.x.x) URLs will not be reachable from Microsoft servers.\n\n2. Windows with LAN / Tailscale Private IP:\n• Mozilla Thunderbird: Calendar tab → New Calendar → On the Network → Paste this .ics URL (connects directly from your PC).\n• Classic Outlook Desktop: Account Settings → Internet Calendars → New → Paste URL.\n• Or open the URL in a browser to download the .ics file and double-click to import once.\n\n3. iPhone / macOS Calendar:\n• iOS: Settings → Apps → Calendar → Calendar Accounts → Add Account → Other → Add Subscribed Calendar.\n• macOS: Calendar app → File → New Calendar Subscription (Cmd+Opt+S) → Paste URL.';
   }
+
+  @override
+  String get presetGroupByType => 'By Type';
+
+  @override
+  String get presetGroupByCompany => 'By Company';
+
+  @override
+  String get presetExpandCategoriesTooltip => 'Show all categories';
+
+  @override
+  String get presetCollapseCategoriesTooltip => 'Show fewer categories';
+
+  @override
+  String get presetPlanTierLabel => 'Plan Tier';
+
+  @override
+  String presetTierCountBadge(int count) {
+    return '$count plans';
+  }
+
+  @override
+  String get presetNoMatchingTemplates => 'No matching presets';
+
+  @override
+  String get presetSourcesTitle => 'Preset Packs & Remote Feeds';
+
+  @override
+  String get presetSourcesDesc =>
+      'Import local YAML/JSON packs or subscribe to GitHub / remote URLs';
+
+  @override
+  String get presetSourcesManageTooltip => 'Manage preset sources';
+
+  @override
+  String get presetSourcesBuiltInTitle => 'Built-in Offline Presets';
+
+  @override
+  String get presetSourcesBuiltInDesc =>
+      'Bundled with the app, always available offline';
+
+  @override
+  String presetSourcesTotalSummary(int total, int builtIn, int external) {
+    return '$total templates active ($builtIn built-in · +$external external)';
+  }
+
+  @override
+  String get presetSourcesAddUrl => 'Subscribe URL';
+
+  @override
+  String get presetSourcesImportFile => 'Import YAML / JSON';
+
+  @override
+  String get presetSourcesExportSample => 'Export Sample YAML';
+
+  @override
+  String get presetSourcesRefreshAll => 'Refresh All';
+
+  @override
+  String get presetSourcesUrlLabel => 'Feed URL (YAML / JSON)';
+
+  @override
+  String get presetSourcesUrlHint =>
+      'https://cdn.jsdelivr.net/gh/chen3286822/iSubscribe-Presets@main/dist/presets.yaml';
+
+  @override
+  String get presetSourcesUrlHelper =>
+      'Supports GitHub file links (auto-converted to raw), jsDelivr CDN, single-file packs, or multi-file index.yaml';
+
+  @override
+  String get presetSourcesNameOptional =>
+      'Display Name (optional, defaults to pack name)';
+
+  @override
+  String get presetSourcesTypeRemote => 'Remote Feed';
+
+  @override
+  String get presetSourcesTypeLocal => 'Local File';
+
+  @override
+  String get presetSourcesEmpty => 'No external preset sources yet';
+
+  @override
+  String get presetSourcesEmptyDesc =>
+      'Subscribe to a public GitHub YAML repository or import a shared .yaml / .json pack to extend built-in templates.';
+
+  @override
+  String presetSourcesCountBadge(int count) {
+    return '$count presets';
+  }
+
+  @override
+  String presetSourcesDeleteConfirm(String name) {
+    return 'Remove preset source \"$name\"? Existing subscriptions are unaffected.';
+  }
+
+  @override
+  String presetSourcesImportSuccess(int count) {
+    return 'Imported $count preset(s)';
+  }
+
+  @override
+  String presetSourcesRefreshResult(int ok, int failed) {
+    return 'Refreshed $ok feed(s) ($failed failed)';
+  }
+
+  @override
+  String get presetSourcesExportSaved => 'Sample YAML template saved';
+
+  @override
+  String get presetSourcesCopiedSample => 'Sample YAML copied to clipboard';
+
+  @override
+  String get customIconPickerTitle => 'Custom Icon';
+
+  @override
+  String get customIconTapTooltip => 'Tap to set custom icon';
+
+  @override
+  String get customIconFromGallery => 'Choose Local Image';
+
+  @override
+  String get customIconFromCamera => 'Take Photo';
+
+  @override
+  String get customIconRemove => 'Remove Custom Icon';
+
+  @override
+  String get customIconCropHint =>
+      'Imported images are automatically center-cropped and scaled';
+
+  @override
+  String get customIconProcessFailed =>
+      'Could not process the selected image. Please try another.';
 }

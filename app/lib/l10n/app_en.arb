@@ -205,7 +205,11 @@
       "amount": { "type": "String" }
     }
   },
-  "recordInitialPaymentLabel": "Also log initial payment in billing history",
+  "recordInitialPaymentLabel": "Also log first payment as paid",
+  "recordInitialPaymentSubtitle": "Logs a paid entry on the start date for Analytics history; leave off when migrating older subscriptions",
+  "morePricingOptionsTitle": "More Billing & Sharing Options",
+  "morePricingOptionsHint": "Intro price, vouchers, family sharing, initial log",
+  "enableCustomMultiTierSwitch": "Enable stacked multi-tier queue (e.g. SVIP + VIP)",
   "fetchIconTooltip": "Fetch product logo from official website",
   "addPaymentMethod": "Add Payment Method",
   "manageCategories": "Manage Categories",
@@ -463,5 +467,76 @@
     "placeholders": {
       "url": { "type": "String" }
     }
-  }
+  },
+  "presetGroupByType": "By Type",
+  "presetGroupByCompany": "By Company",
+  "presetExpandCategoriesTooltip": "Show all categories",
+  "presetCollapseCategoriesTooltip": "Show fewer categories",
+  "presetPlanTierLabel": "Plan Tier",
+  "presetTierCountBadge": "{count} plans",
+  "@presetTierCountBadge": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "presetNoMatchingTemplates": "No matching presets",
+  "presetSourcesTitle": "Preset Packs & Remote Feeds",
+  "presetSourcesDesc": "Import local YAML/JSON packs or subscribe to GitHub / remote URLs",
+  "presetSourcesManageTooltip": "Manage preset sources",
+  "presetSourcesBuiltInTitle": "Built-in Offline Presets",
+  "presetSourcesBuiltInDesc": "Bundled with the app, always available offline",
+  "presetSourcesTotalSummary": "{total} templates active ({builtIn} built-in · +{external} external)",
+  "@presetSourcesTotalSummary": {
+    "placeholders": {
+      "total": { "type": "int" },
+      "builtIn": { "type": "int" },
+      "external": { "type": "int" }
+    }
+  },
+  "presetSourcesAddUrl": "Subscribe URL",
+  "presetSourcesImportFile": "Import YAML / JSON",
+  "presetSourcesExportSample": "Export Sample YAML",
+  "presetSourcesRefreshAll": "Refresh All",
+  "presetSourcesUrlLabel": "Feed URL (YAML / JSON)",
+  "presetSourcesUrlHint": "https://cdn.jsdelivr.net/gh/chen3286822/iSubscribe-Presets@main/dist/presets.yaml",
+  "presetSourcesUrlHelper": "Supports GitHub file links (auto-converted to raw), jsDelivr CDN, single-file packs, or multi-file index.yaml",
+  "presetSourcesNameOptional": "Display Name (optional, defaults to pack name)",
+  "presetSourcesTypeRemote": "Remote Feed",
+  "presetSourcesTypeLocal": "Local File",
+  "presetSourcesEmpty": "No external preset sources yet",
+  "presetSourcesEmptyDesc": "Subscribe to a public GitHub YAML repository or import a shared .yaml / .json pack to extend built-in templates.",
+  "presetSourcesCountBadge": "{count} presets",
+  "@presetSourcesCountBadge": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "presetSourcesDeleteConfirm": "Remove preset source \"{name}\"? Existing subscriptions are unaffected.",
+  "@presetSourcesDeleteConfirm": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "presetSourcesImportSuccess": "Imported {count} preset(s)",
+  "@presetSourcesImportSuccess": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "presetSourcesRefreshResult": "Refreshed {ok} feed(s) ({failed} failed)",
+  "@presetSourcesRefreshResult": {
+    "placeholders": {
+      "ok": { "type": "int" },
+      "failed": { "type": "int" }
+    }
+  },
+  "presetSourcesExportSaved": "Sample YAML template saved",
+  "presetSourcesCopiedSample": "Sample YAML copied to clipboard",
+  "customIconPickerTitle": "Custom Icon",
+  "customIconTapTooltip": "Tap to set custom icon",
+  "customIconFromGallery": "Choose Local Image",
+  "customIconFromCamera": "Take Photo",
+  "customIconRemove": "Remove Custom Icon",
+  "customIconCropHint": "Imported images are automatically center-cropped and scaled",
+  "customIconProcessFailed": "Could not process the selected image. Please try another."
 }

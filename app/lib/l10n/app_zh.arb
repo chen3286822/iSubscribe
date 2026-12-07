@@ -205,7 +205,11 @@
       "amount": { "type": "String" }
     }
   },
-  "recordInitialPaymentLabel": "保存时同步记入首期已付历史流水",
+  "recordInitialPaymentLabel": "同时记一笔已付款记录",
+  "recordInitialPaymentSubtitle": "适合刚付款开通的新订阅，保存后直接计入「消费分析」历史支出；补录老订阅无需开启",
+  "morePricingOptionsTitle": "更多费用与记账选项",
+  "morePricingOptionsHint": "首期特价、代金券、家庭车分摊、已付记账",
+  "enableCustomMultiTierSwitch": "开启多等级顺延会员（如 SVIP 含 VIP）",
   "fetchIconTooltip": "从官网自动拉取产品图标",
   "addPaymentMethod": "添加付款方式",
   "manageCategories": "分类管理",
@@ -464,5 +468,76 @@
     "placeholders": {
       "url": { "type": "String" }
     }
-  }
+  },
+  "presetGroupByType": "按类型",
+  "presetGroupByCompany": "按公司",
+  "presetExpandCategoriesTooltip": "展开全部分类",
+  "presetCollapseCategoriesTooltip": "收起分类",
+  "presetPlanTierLabel": "选择订阅档位",
+  "presetTierCountBadge": "{count}档",
+  "@presetTierCountBadge": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "presetNoMatchingTemplates": "没有匹配的预设模板",
+  "presetSourcesTitle": "预设模板库与订阅源",
+  "presetSourcesDesc": "导入第三方 YAML/JSON 模板，或订阅 GitHub 公共模板库获取更新",
+  "presetSourcesManageTooltip": "管理模板库与订阅源",
+  "presetSourcesBuiltInTitle": "内置离线模板库",
+  "presetSourcesBuiltInDesc": "随 App 打包，纯离线始终可用",
+  "presetSourcesTotalSummary": "当前共 {total} 个模板（内置 {builtIn} · 扩展 +{external}）",
+  "@presetSourcesTotalSummary": {
+    "placeholders": {
+      "total": { "type": "int" },
+      "builtIn": { "type": "int" },
+      "external": { "type": "int" }
+    }
+  },
+  "presetSourcesAddUrl": "订阅远程地址",
+  "presetSourcesImportFile": "导入 YAML / JSON",
+  "presetSourcesExportSample": "导出示例 YAML",
+  "presetSourcesRefreshAll": "全部更新",
+  "presetSourcesUrlLabel": "模板源地址 (YAML / JSON)",
+  "presetSourcesUrlHint": "https://cdn.jsdelivr.net/gh/chen3286822/iSubscribe-Presets@main/dist/presets.yaml",
+  "presetSourcesUrlHelper": "支持 GitHub 仓库文件链接（自动转 raw）、jsDelivr CDN、单文件或含 includes 的多文件 index.yaml",
+  "presetSourcesNameOptional": "显示名称（可选，默认读取模板内名称）",
+  "presetSourcesTypeRemote": "远程订阅",
+  "presetSourcesTypeLocal": "本地导入",
+  "presetSourcesEmpty": "尚未添加外部模板源",
+  "presetSourcesEmptyDesc": "你可以订阅 GitHub 公共 YAML 模板仓库，或导入第三方分享的 .yaml / .json 模板包来扩充内置模板库。",
+  "presetSourcesCountBadge": "{count} 个模板",
+  "@presetSourcesCountBadge": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "presetSourcesDeleteConfirm": "确认移除模板源「{name}」？已创建的订阅不受影响。",
+  "@presetSourcesDeleteConfirm": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "presetSourcesImportSuccess": "已导入 {count} 个预设模板",
+  "@presetSourcesImportSuccess": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "presetSourcesRefreshResult": "已更新 {ok} 个远程源（失败 {failed} 个）",
+  "@presetSourcesRefreshResult": {
+    "placeholders": {
+      "ok": { "type": "int" },
+      "failed": { "type": "int" }
+    }
+  },
+  "presetSourcesExportSaved": "示例 YAML 模板已保存",
+  "presetSourcesCopiedSample": "示例 YAML 已复制到剪贴板",
+  "customIconPickerTitle": "自定义图标",
+  "customIconTapTooltip": "点击导入自定义图标",
+  "customIconFromGallery": "从本地选择图片",
+  "customIconFromCamera": "现场拍照",
+  "customIconRemove": "移除自定义图标",
+  "customIconCropHint": "导入的图片会自动按中心裁剪并缩放为图标",
+  "customIconProcessFailed": "无法处理所选图片，请换一张重试"
 }

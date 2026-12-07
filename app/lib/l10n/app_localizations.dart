@@ -1082,8 +1082,32 @@ abstract class AppLocalizations {
   /// No description provided for @recordInitialPaymentLabel.
   ///
   /// In zh, this message translates to:
-  /// **'保存时同步记入首期已付历史流水'**
+  /// **'同时记一笔已付款记录'**
   String get recordInitialPaymentLabel;
+
+  /// No description provided for @recordInitialPaymentSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'适合刚付款开通的新订阅，保存后直接计入「消费分析」历史支出；补录老订阅无需开启'**
+  String get recordInitialPaymentSubtitle;
+
+  /// No description provided for @morePricingOptionsTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'更多费用与记账选项'**
+  String get morePricingOptionsTitle;
+
+  /// No description provided for @morePricingOptionsHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'首期特价、代金券、家庭车分摊、已付记账'**
+  String get morePricingOptionsHint;
+
+  /// No description provided for @enableCustomMultiTierSwitch.
+  ///
+  /// In zh, this message translates to:
+  /// **'开启多等级顺延会员（如 SVIP 含 VIP）'**
+  String get enableCustomMultiTierSwitch;
 
   /// No description provided for @fetchIconTooltip.
   ///
@@ -2030,6 +2054,234 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'当前订阅链接：\n{url}\n\n1. Windows 新版 Outlook（Windows 11 默认「日历」应用）：\n左侧点击「日历」图标 → 添加日历 → 从 Web 订阅 → 粘贴链接并保存。\n⚠️ 注意：新版 Outlook 通过微软云端抓取日历，要求链接必须为公网可访问的 HTTPS 地址；若您的 NAS 为局域网（192.168.x.x）或 Tailscale 私有 IP（100.x.x.x），新版 Outlook 无法直接拉取。\n\n2. Windows 局域网 / Tailscale 私有 IP 推荐方案：\n• Mozilla Thunderbird（免费桌面客户端）：日历标签页 → 新建日历 → 在网络上 → 粘贴此 .ics 链接即可本地直连 NAS 自动刷新。\n• 经典版 Outlook 桌面客户端：文件 → 账户设置 → Internet 日历 → 新建 → 粘贴链接。\n• 或直接在浏览器打开此链接下载 .ics 文件后双击导入（静态导入，不自动更新）。\n\n3. iPhone / macOS 系统日历：\n• iPhone：设置 → App → 日历 → 日历账户 → 添加账户 → 其他 → 添加已订阅的日历。\n• macOS：打开「日历」App → 文件 → 新建日历订阅（Command+Option+S）→ 粘贴链接。'**
   String icsSetupGuideBody(String url);
+
+  /// No description provided for @presetGroupByType.
+  ///
+  /// In zh, this message translates to:
+  /// **'按类型'**
+  String get presetGroupByType;
+
+  /// No description provided for @presetGroupByCompany.
+  ///
+  /// In zh, this message translates to:
+  /// **'按公司'**
+  String get presetGroupByCompany;
+
+  /// No description provided for @presetExpandCategoriesTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'展开全部分类'**
+  String get presetExpandCategoriesTooltip;
+
+  /// No description provided for @presetCollapseCategoriesTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'收起分类'**
+  String get presetCollapseCategoriesTooltip;
+
+  /// No description provided for @presetPlanTierLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择订阅档位'**
+  String get presetPlanTierLabel;
+
+  /// No description provided for @presetTierCountBadge.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count}档'**
+  String presetTierCountBadge(int count);
+
+  /// No description provided for @presetNoMatchingTemplates.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有匹配的预设模板'**
+  String get presetNoMatchingTemplates;
+
+  /// No description provided for @presetSourcesTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'预设模板库与订阅源'**
+  String get presetSourcesTitle;
+
+  /// No description provided for @presetSourcesDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'导入第三方 YAML/JSON 模板，或订阅 GitHub 公共模板库获取更新'**
+  String get presetSourcesDesc;
+
+  /// No description provided for @presetSourcesManageTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'管理模板库与订阅源'**
+  String get presetSourcesManageTooltip;
+
+  /// No description provided for @presetSourcesBuiltInTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'内置离线模板库'**
+  String get presetSourcesBuiltInTitle;
+
+  /// No description provided for @presetSourcesBuiltInDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'随 App 打包，纯离线始终可用'**
+  String get presetSourcesBuiltInDesc;
+
+  /// No description provided for @presetSourcesTotalSummary.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前共 {total} 个模板（内置 {builtIn} · 扩展 +{external}）'**
+  String presetSourcesTotalSummary(int total, int builtIn, int external);
+
+  /// No description provided for @presetSourcesAddUrl.
+  ///
+  /// In zh, this message translates to:
+  /// **'订阅远程地址'**
+  String get presetSourcesAddUrl;
+
+  /// No description provided for @presetSourcesImportFile.
+  ///
+  /// In zh, this message translates to:
+  /// **'导入 YAML / JSON'**
+  String get presetSourcesImportFile;
+
+  /// No description provided for @presetSourcesExportSample.
+  ///
+  /// In zh, this message translates to:
+  /// **'导出示例 YAML'**
+  String get presetSourcesExportSample;
+
+  /// No description provided for @presetSourcesRefreshAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部更新'**
+  String get presetSourcesRefreshAll;
+
+  /// No description provided for @presetSourcesUrlLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'模板源地址 (YAML / JSON)'**
+  String get presetSourcesUrlLabel;
+
+  /// No description provided for @presetSourcesUrlHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'https://cdn.jsdelivr.net/gh/chen3286822/iSubscribe-Presets@main/dist/presets.yaml'**
+  String get presetSourcesUrlHint;
+
+  /// No description provided for @presetSourcesUrlHelper.
+  ///
+  /// In zh, this message translates to:
+  /// **'支持 GitHub 仓库文件链接（自动转 raw）、jsDelivr CDN、单文件或含 includes 的多文件 index.yaml'**
+  String get presetSourcesUrlHelper;
+
+  /// No description provided for @presetSourcesNameOptional.
+  ///
+  /// In zh, this message translates to:
+  /// **'显示名称（可选，默认读取模板内名称）'**
+  String get presetSourcesNameOptional;
+
+  /// No description provided for @presetSourcesTypeRemote.
+  ///
+  /// In zh, this message translates to:
+  /// **'远程订阅'**
+  String get presetSourcesTypeRemote;
+
+  /// No description provided for @presetSourcesTypeLocal.
+  ///
+  /// In zh, this message translates to:
+  /// **'本地导入'**
+  String get presetSourcesTypeLocal;
+
+  /// No description provided for @presetSourcesEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'尚未添加外部模板源'**
+  String get presetSourcesEmpty;
+
+  /// No description provided for @presetSourcesEmptyDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'你可以订阅 GitHub 公共 YAML 模板仓库，或导入第三方分享的 .yaml / .json 模板包来扩充内置模板库。'**
+  String get presetSourcesEmptyDesc;
+
+  /// No description provided for @presetSourcesCountBadge.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 个模板'**
+  String presetSourcesCountBadge(int count);
+
+  /// No description provided for @presetSourcesDeleteConfirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'确认移除模板源「{name}」？已创建的订阅不受影响。'**
+  String presetSourcesDeleteConfirm(String name);
+
+  /// No description provided for @presetSourcesImportSuccess.
+  ///
+  /// In zh, this message translates to:
+  /// **'已导入 {count} 个预设模板'**
+  String presetSourcesImportSuccess(int count);
+
+  /// No description provided for @presetSourcesRefreshResult.
+  ///
+  /// In zh, this message translates to:
+  /// **'已更新 {ok} 个远程源（失败 {failed} 个）'**
+  String presetSourcesRefreshResult(int ok, int failed);
+
+  /// No description provided for @presetSourcesExportSaved.
+  ///
+  /// In zh, this message translates to:
+  /// **'示例 YAML 模板已保存'**
+  String get presetSourcesExportSaved;
+
+  /// No description provided for @presetSourcesCopiedSample.
+  ///
+  /// In zh, this message translates to:
+  /// **'示例 YAML 已复制到剪贴板'**
+  String get presetSourcesCopiedSample;
+
+  /// No description provided for @customIconPickerTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'自定义图标'**
+  String get customIconPickerTitle;
+
+  /// No description provided for @customIconTapTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'点击导入自定义图标'**
+  String get customIconTapTooltip;
+
+  /// No description provided for @customIconFromGallery.
+  ///
+  /// In zh, this message translates to:
+  /// **'从本地选择图片'**
+  String get customIconFromGallery;
+
+  /// No description provided for @customIconFromCamera.
+  ///
+  /// In zh, this message translates to:
+  /// **'现场拍照'**
+  String get customIconFromCamera;
+
+  /// No description provided for @customIconRemove.
+  ///
+  /// In zh, this message translates to:
+  /// **'移除自定义图标'**
+  String get customIconRemove;
+
+  /// No description provided for @customIconCropHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'导入的图片会自动按中心裁剪并缩放为图标'**
+  String get customIconCropHint;
+
+  /// No description provided for @customIconProcessFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法处理所选图片，请换一张重试'**
+  String get customIconProcessFailed;
 }
 
 class _AppLocalizationsDelegate

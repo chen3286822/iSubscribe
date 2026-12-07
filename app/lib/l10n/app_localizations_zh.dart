@@ -521,7 +521,20 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get recordInitialPaymentLabel => '保存时同步记入首期已付历史流水';
+  String get recordInitialPaymentLabel => '同时记一笔已付款记录';
+
+  @override
+  String get recordInitialPaymentSubtitle =>
+      '适合刚付款开通的新订阅，保存后直接计入「消费分析」历史支出；补录老订阅无需开启';
+
+  @override
+  String get morePricingOptionsTitle => '更多费用与记账选项';
+
+  @override
+  String get morePricingOptionsHint => '首期特价、代金券、家庭车分摊、已付记账';
+
+  @override
+  String get enableCustomMultiTierSwitch => '开启多等级顺延会员（如 SVIP 含 VIP）';
 
   @override
   String get fetchIconTooltip => '从官网自动拉取产品图标';
@@ -1042,4 +1055,133 @@ class AppLocalizationsZh extends AppLocalizations {
   String icsSetupGuideBody(String url) {
     return '当前订阅链接：\n$url\n\n1. Windows 新版 Outlook（Windows 11 默认「日历」应用）：\n左侧点击「日历」图标 → 添加日历 → 从 Web 订阅 → 粘贴链接并保存。\n⚠️ 注意：新版 Outlook 通过微软云端抓取日历，要求链接必须为公网可访问的 HTTPS 地址；若您的 NAS 为局域网（192.168.x.x）或 Tailscale 私有 IP（100.x.x.x），新版 Outlook 无法直接拉取。\n\n2. Windows 局域网 / Tailscale 私有 IP 推荐方案：\n• Mozilla Thunderbird（免费桌面客户端）：日历标签页 → 新建日历 → 在网络上 → 粘贴此 .ics 链接即可本地直连 NAS 自动刷新。\n• 经典版 Outlook 桌面客户端：文件 → 账户设置 → Internet 日历 → 新建 → 粘贴链接。\n• 或直接在浏览器打开此链接下载 .ics 文件后双击导入（静态导入，不自动更新）。\n\n3. iPhone / macOS 系统日历：\n• iPhone：设置 → App → 日历 → 日历账户 → 添加账户 → 其他 → 添加已订阅的日历。\n• macOS：打开「日历」App → 文件 → 新建日历订阅（Command+Option+S）→ 粘贴链接。';
   }
+
+  @override
+  String get presetGroupByType => '按类型';
+
+  @override
+  String get presetGroupByCompany => '按公司';
+
+  @override
+  String get presetExpandCategoriesTooltip => '展开全部分类';
+
+  @override
+  String get presetCollapseCategoriesTooltip => '收起分类';
+
+  @override
+  String get presetPlanTierLabel => '选择订阅档位';
+
+  @override
+  String presetTierCountBadge(int count) {
+    return '$count档';
+  }
+
+  @override
+  String get presetNoMatchingTemplates => '没有匹配的预设模板';
+
+  @override
+  String get presetSourcesTitle => '预设模板库与订阅源';
+
+  @override
+  String get presetSourcesDesc => '导入第三方 YAML/JSON 模板，或订阅 GitHub 公共模板库获取更新';
+
+  @override
+  String get presetSourcesManageTooltip => '管理模板库与订阅源';
+
+  @override
+  String get presetSourcesBuiltInTitle => '内置离线模板库';
+
+  @override
+  String get presetSourcesBuiltInDesc => '随 App 打包，纯离线始终可用';
+
+  @override
+  String presetSourcesTotalSummary(int total, int builtIn, int external) {
+    return '当前共 $total 个模板（内置 $builtIn · 扩展 +$external）';
+  }
+
+  @override
+  String get presetSourcesAddUrl => '订阅远程地址';
+
+  @override
+  String get presetSourcesImportFile => '导入 YAML / JSON';
+
+  @override
+  String get presetSourcesExportSample => '导出示例 YAML';
+
+  @override
+  String get presetSourcesRefreshAll => '全部更新';
+
+  @override
+  String get presetSourcesUrlLabel => '模板源地址 (YAML / JSON)';
+
+  @override
+  String get presetSourcesUrlHint =>
+      'https://cdn.jsdelivr.net/gh/chen3286822/iSubscribe-Presets@main/dist/presets.yaml';
+
+  @override
+  String get presetSourcesUrlHelper =>
+      '支持 GitHub 仓库文件链接（自动转 raw）、jsDelivr CDN、单文件或含 includes 的多文件 index.yaml';
+
+  @override
+  String get presetSourcesNameOptional => '显示名称（可选，默认读取模板内名称）';
+
+  @override
+  String get presetSourcesTypeRemote => '远程订阅';
+
+  @override
+  String get presetSourcesTypeLocal => '本地导入';
+
+  @override
+  String get presetSourcesEmpty => '尚未添加外部模板源';
+
+  @override
+  String get presetSourcesEmptyDesc =>
+      '你可以订阅 GitHub 公共 YAML 模板仓库，或导入第三方分享的 .yaml / .json 模板包来扩充内置模板库。';
+
+  @override
+  String presetSourcesCountBadge(int count) {
+    return '$count 个模板';
+  }
+
+  @override
+  String presetSourcesDeleteConfirm(String name) {
+    return '确认移除模板源「$name」？已创建的订阅不受影响。';
+  }
+
+  @override
+  String presetSourcesImportSuccess(int count) {
+    return '已导入 $count 个预设模板';
+  }
+
+  @override
+  String presetSourcesRefreshResult(int ok, int failed) {
+    return '已更新 $ok 个远程源（失败 $failed 个）';
+  }
+
+  @override
+  String get presetSourcesExportSaved => '示例 YAML 模板已保存';
+
+  @override
+  String get presetSourcesCopiedSample => '示例 YAML 已复制到剪贴板';
+
+  @override
+  String get customIconPickerTitle => '自定义图标';
+
+  @override
+  String get customIconTapTooltip => '点击导入自定义图标';
+
+  @override
+  String get customIconFromGallery => '从本地选择图片';
+
+  @override
+  String get customIconFromCamera => '现场拍照';
+
+  @override
+  String get customIconRemove => '移除自定义图标';
+
+  @override
+  String get customIconCropHint => '导入的图片会自动按中心裁剪并缩放为图标';
+
+  @override
+  String get customIconProcessFailed => '无法处理所选图片，请换一张重试';
 }

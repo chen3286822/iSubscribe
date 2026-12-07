@@ -148,9 +148,15 @@ class SubscriptionDraftModel {
 
   SubscriptionPrefill toPrefill() {
     final lower = suggestedName.toLowerCase();
-    final matched = PresetRepository.builtInPresets.where((p) {
+    final matched = PresetRepository.activePresets.where((p) {
       final pn = p.name.toLowerCase();
-      return lower.contains(pn) || pn.contains(lower) || lower.contains(p.key);
+      if (lower.contains(pn) || pn.contains(lower) || lower.contains(p.key)) {
+        return true;
+      }
+      return p.plans.any((plan) {
+        final planLower = plan.resolvedName(p.name).toLowerCase();
+        return lower.contains(planLower) || planLower.contains(lower);
+      });
     }).firstOrNull;
 
     return SubscriptionPrefill(

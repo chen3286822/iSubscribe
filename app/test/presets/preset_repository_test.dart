@@ -33,8 +33,15 @@ void main() {
       expect(a.unit, b.unit);
       expect(a.count, b.count);
       expect(a.category, b.category);
+      expect(a.company, b.company);
       expect(a.url, b.url);
       expect(a.suggestedTiers, b.suggestedTiers);
+      expect(a.plans, b.plans);
+      expect(
+        PresetRepository.companyMeta.containsKey(a.company),
+        isTrue,
+        reason: 'Missing companyMeta entry for ${a.company} on preset ${a.key}',
+      );
       expect(
         iconForName(a.icon),
         isNot(CupertinoIcons.creditcard_fill),
@@ -43,7 +50,7 @@ void main() {
     }
   });
 
-  test('all preset categories exist in seeded default categories and requested presets are present', () async {
+  test('all preset categories exist in seeded default categories and merged/requested presets are present', () async {
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(() async => db.close());
 
@@ -58,8 +65,14 @@ void main() {
       );
     }
 
+    expect(
+      PresetRepository.presetCategories.take(4).map((e) => e.$1).toList(),
+      ['ai', 'shopping', 'entertainment', 'music-reading'],
+    );
+
     final presetKeys = PresetRepository.builtInPresets.map((p) => p.key).toSet();
     const expectedKeys = [
+      'icloud',
       'jd_plus',
       '88vip',
       'hema_diamond',
@@ -67,12 +80,9 @@ void main() {
       'netease_music',
       'dnf_mobile_black_diamond',
       'genshin_welkin',
-      'china_telecom_monthly',
-      'china_telecom_family',
-      'china_mobile_monthly',
-      'china_mobile_family',
-      'china_unicom_monthly',
-      'china_unicom_family',
+      'china_telecom',
+      'china_mobile',
+      'china_unicom',
       'leo_fitness',
       'keep',
       'xunji',
@@ -88,9 +98,48 @@ void main() {
     for (final k in expectedKeys) {
       expect(presetKeys.contains(k), isTrue, reason: 'Missing requested preset: $k');
     }
+
+    final icloud = PresetRepository.findByKey(PresetRepository.builtInPresets, 'icloud');
+    expect(icloud, isNotNull);
+    expect(icloud!.plans.map((p) => p.label).toList(), ['50GB', '200GB', '2TB', '6TB', '12TB']);
+
+    final legacyIcloud = PresetRepository.findByKey(PresetRepository.builtInPresets, 'icloud_200');
+    expect(legacyIcloud?.key, 'icloud');
+    expect(PresetRepository.findLegacyPlanIndex('icloud_200'), 1);
   });
 
-  test('fuzzySearch matches aliases, domains, multi-tokens, and subsequences', () {
+  test('groupByCompany sorts companies alphabetically for zh and en and places generic last', () {
+    const all = PresetRepository.builtInPresets;
+
+    for (final lang in ['zh', 'en']) {
+      final groups = PresetRepository.groupByCompany(all, langCode: lang);
+      expect(groups, isNotEmpty);
+      expect(groups.last.companyKey, 'generic');
+
+      final appleGroup = groups.firstWhere((g) => g.companyKey == 'apple');
+      expect(
+        appleGroup.presets.map((p) => p.key).toList(),
+        containsAll(['icloud', 'apple_one', 'apple_music']),
+      );
+
+      final letterGroups = groups.where((g) => g.initial != '#').toList();
+      for (var i = 1; i < letterGroups.length; i++) {
+        final prevKey = PresetRepository.companyMeta[letterGroups[i - 1].companyKey]!
+            .sortKey(lang)
+            .toLowerCase();
+        final currKey = PresetRepository.companyMeta[letterGroups[i].companyKey]!
+            .sortKey(lang)
+            .toLowerCase();
+        expect(
+          prevKey.compareTo(currKey) <= 0,
+          isTrue,
+          reason: 'Expected $prevKey <= $currKey in $lang mode',
+        );
+      }
+    }
+  });
+
+  test('fuzzySearch matches aliases, domains, companies, plans, multi-tokens, and subsequences', () {
     const all = PresetRepository.builtInPresets;
 
     final bili = PresetRepository.fuzzySearch(all, 'b站');
@@ -101,6 +150,15 @@ void main() {
 
     final jd = PresetRepository.fuzzySearch(all, '京东');
     expect(jd.first.key, 'jd_plus');
+
+    final apple = PresetRepository.fuzzySearch(all, 'apple');
+    expect(apple.any((p) => p.key == 'icloud'), isTrue);
+
+    final plan200 = PresetRepository.fuzzySearch(all, '200gb');
+    expect(plan200.any((p) => p.key == 'icloud'), isTrue);
+
+    final tencent = PresetRepository.fuzzySearch(all, '腾讯');
+    expect(tencent.any((p) => p.key == 'tencent_video'), isTrue);
 
     final subseq = PresetRepository.fuzzySearch(all, 'cgpt');
     expect(subseq.any((p) => p.key == 'chatgpt'), isTrue);

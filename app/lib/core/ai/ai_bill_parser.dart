@@ -255,9 +255,19 @@ Return STRICT JSON ONLY (no markdown, no explanation) with these exact keys:
     final text = rawText.trim();
     final lower = text.toLowerCase();
 
-    // 1. Try matching a built-in preset by name/key/domain.
+    // 1. Try matching a built-in preset by plan name, preset name, key, or token.
     ServicePreset? matchedPreset;
-    for (final p in PresetRepository.builtInPresets) {
+    PresetPlan? matchedPlan;
+    for (final p in PresetRepository.activePresets) {
+      for (final plan in p.plans) {
+        final planNameLower = plan.resolvedName(p.name).toLowerCase();
+        if (lower.contains(planNameLower)) {
+          matchedPreset = p;
+          matchedPlan = plan;
+          break;
+        }
+      }
+      if (matchedPreset != null) break;
       final keyLower = p.key.toLowerCase();
       final nameLower = p.name.toLowerCase();
       final firstToken = nameLower.split(' ').first;
@@ -270,8 +280,9 @@ Return STRICT JSON ONLY (no markdown, no explanation) with these exact keys:
     }
 
     // 2. Extract amount & currency.
-    double price = matchedPreset?.price ?? 0.0;
-    String currency = matchedPreset?.currency ?? 'CNY';
+    double price = matchedPlan?.price ?? matchedPreset?.price ?? 0.0;
+    String currency =
+        matchedPlan?.currency ?? matchedPreset?.currency ?? 'CNY';
 
     final codePrefix = RegExp(
       r'\b(CNY|RMB|USD|EUR|GBP|HKD|JPY|TWD|SGD|AUD|CAD|KRW|TRY)\s*([0-9]+(?:\.[0-9]{1,2})?)',
@@ -301,8 +312,8 @@ Return STRICT JSON ONLY (no markdown, no explanation) with these exact keys:
     }
 
     // 3. Infer billing cycle.
-    var cycleUnit = matchedPreset?.unit ?? 'month';
-    var cycleCount = matchedPreset?.count ?? 1;
+    var cycleUnit = matchedPlan?.unit ?? matchedPreset?.unit ?? 'month';
+    var cycleCount = matchedPlan?.count ?? matchedPreset?.count ?? 1;
     if (lower.contains('年付') ||
         lower.contains('包年') ||
         lower.contains('年度') ||
@@ -353,7 +364,9 @@ Return STRICT JSON ONLY (no markdown, no explanation) with these exact keys:
     );
 
     // 5. Infer service name.
-    var name = matchedPreset?.name ?? '';
+    var name = matchedPlan != null && matchedPreset != null
+        ? matchedPlan.resolvedName(matchedPreset.name)
+        : (matchedPreset?.name ?? '');
     if (name.isEmpty) {
       final merchMatch = RegExp(
         r'(?:商户名称|收款方|商品说明|服务名称|receipt from|payment to|subscription to)[:：\s]*([^\n\r，,]{2,36})',
@@ -448,7 +461,13 @@ Return STRICT JSON ONLY (no markdown, no explanation) with these exact keys:
 
   static ServicePreset? _matchPresetByName(String name) {
     final lower = name.toLowerCase();
-    for (final p in PresetRepository.builtInPresets) {
+    for (final p in PresetRepository.activePresets) {
+      for (final plan in p.plans) {
+        final planLower = plan.resolvedName(p.name).toLowerCase();
+        if (lower.contains(planLower) || planLower.contains(lower)) {
+          return p;
+        }
+      }
       final pLower = p.name.toLowerCase();
       if (lower.contains(pLower) ||
           pLower.contains(lower) ||
