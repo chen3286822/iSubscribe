@@ -16,6 +16,7 @@ import '../../core/providers/app_providers.dart';
 import '../../core/security/app_lock_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/transfer/data_transfer_service.dart';
+import '../../core/widgets/currency_flag_icon.dart';
 import '../../core/widgets/responsive_layout.dart';
 import '../../l10n/app_localizations.dart';
 import '../../sync/self_hosted_backend.dart';
@@ -219,15 +220,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     value: settings?.baseCurrency ?? 'CNY',
                     underline: const SizedBox.shrink(),
                     icon: const Icon(CupertinoIcons.chevron_down, size: 16),
+                    selectedItemBuilder: (_) => CurrencyConverter
+                        .defaultFallbackUsdRates.keys
+                        .map(
+                          (c) => Align(
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: CurrencyLabelRow(
+                              currency: c,
+                              languageCode: locale.languageCode,
+                            ),
+                          ),
+                        )
+                        .toList(),
                     items: CurrencyConverter.defaultFallbackUsdRates.keys
                         .map(
                           (c) => DropdownMenuItem(
                             value: c,
-                            child: Text(
-                              CurrencyConverter.labelFor(
-                                c,
-                                locale.languageCode,
-                              ),
+                            child: CurrencyLabelRow(
+                              currency: c,
+                              languageCode: locale.languageCode,
                             ),
                           ),
                         )
@@ -302,6 +313,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   title: Text(l10n.managePaymentMethods),
                   trailing: const Icon(CupertinoIcons.chevron_right, size: 16),
                   onTap: () => _openPaymentMethodsSheet(context, l10n),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(CupertinoIcons.layers_alt),
+                  title: Text(l10n.presetSourcesTitle),
+                  subtitle: Text(
+                    l10n.presetSourcesDesc,
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                  trailing: const Icon(CupertinoIcons.chevron_right, size: 16),
+                  onTap: () => context.push('/settings/presets'),
                 ),
               ],
             ),

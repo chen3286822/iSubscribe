@@ -1,10 +1,16 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show Value;
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../core/database/app_database.dart';
@@ -13,16 +19,21 @@ import '../../core/domain/currency_converter.dart';
 import '../../core/domain/tier_calculator.dart';
 import '../../core/notifications/notification_service.dart';
 import '../../core/presets/preset_repository.dart';
+import '../../core/presets/preset_source_service.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/brand_icon_cache.dart';
 import '../../core/theme/brand_icon_helper.dart';
+import '../../core/theme/custom_icon_processor.dart';
 import '../../core/widget/widget_snapshot_service.dart';
 import '../../core/widgets/apple_date_picker.dart';
+import '../../core/widgets/currency_flag_icon.dart';
 import '../../l10n/app_localizations.dart';
 import '../../sync/nas_phase23_api.dart';
 import '../../sync/sync_controller.dart';
 import 'subscription_prefill.dart';
+
+enum _PresetGroupMode { byCategory, byCompany }
 
 class SubscriptionFormScreen extends ConsumerStatefulWidget {
   const SubscriptionFormScreen({
@@ -53,13 +64,20 @@ class _SubscriptionFormScreenState
   final _urlCtrl = TextEditingController();
   final _notesCtrl = TextEditingController();
   final _presetScrollCtrl = ScrollController();
+  final _companyListScrollCtrl = ScrollController();
   final _nameFocusNode = FocusNode();
+  final _urlFocusNode = FocusNode();
+  Timer? _urlFetchDebounce;
 
   String _iconName = 'credit_card';
   String? _iconUrl;
   String _brandColor = '#007AFF';
   String? _providerKey;
   String? _selectedPresetCategory;
+  _PresetGroupMode _presetGroupMode = _PresetGroupMode.byCategory;
+  bool _categoriesExpanded = false;
+  String? _selectedCompanyLetter;
+  int? _selectedPlanIndex;
   bool _suppressNameSuggestions = false;
   String _subscriptionType = 'recurring';
   String _renewalMode = 'auto';
@@ -80,12 +98,12 @@ class _SubscriptionFormScreenState
   bool _hasTiers = false;
   bool _hasRenewalPrice = false;
   bool _hasVoucher = false;
+  bool _showPriceOptions = false;
   List<SubscriptionTier> _tiers = [];
   final List<TextEditingController> _tierNameCtrls = [];
 
   int? _existingCreatedMs;
   bool _loadingExisting = false;
-  List<ServicePreset> _presets = PresetRepository.builtInPresets;
 
   @override
   void initState() {
@@ -96,9 +114,7 @@ class _SubscriptionFormScreenState
       1,
     );
     _cycleCountCtrl.addListener(_recomputeNextBillingIfAuto);
-    PresetRepository.loadAll().then((list) {
-      if (mounted && list.isNotEmpty) setState(() => _presets = list);
-    }).catchError((_) {});
+    _urlFocusNode.addListener(_onUrlFocusChange);
     if (widget.subscriptionId != null) {
       _nextBillingManuallyEdited = true;
       _loadExisting();
@@ -116,10 +132,12 @@ class _SubscriptionFormScreenState
     }
     if (p.renewalPrice != null) {
       _hasRenewalPrice = true;
+      _showPriceOptions = true;
       _renewalPriceCtrl.text = p.renewalPrice!.toString();
     }
     if (p.voucherAmount != null && p.voucherAmount! > 0) {
       _hasVoucher = true;
+      _showPriceOptions = true;
       _voucherAmountCtrl.text = p.voucherAmount!.toString();
     }
     if (p.currency != null && p.currency!.isNotEmpty) {
@@ -151,7 +169,14 @@ class _SubscriptionFormScreenState
     }
     if (p.url != null && p.url!.isNotEmpty) {
       _urlCtrl.text = p.url!;
-      _iconUrl = BrandIconCache.defaultIconUrlForServiceUrl(p.url);
+      if (!BrandIconCache.isDataImageUrl(_iconUrl)) {
+        _iconUrl = BrandIconCache.defaultIconUrlForServiceUrl(p.url);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) {
+            unawaited(_autoFetchIconForCurrentUrl(retryIfFailed: false));
+          }
+        });
+      }
     }
     if (p.notes != null && p.notes!.isNotEmpty) {
       _notesCtrl.text = p.notes!;
@@ -162,6 +187,24 @@ class _SubscriptionFormScreenState
       _brandColor = p.brandColor!;
     }
     if (p.categoryId != null) _categoryId = p.categoryId;
+    final matched = PresetRepository.findByKey(
+      ref.read(presetCatalogProvider).presets,
+      _providerKey,
+    );
+    if (matched != null && matched.plans.isNotEmpty) {
+      final lowerName = (p.name ?? '').trim().toLowerCase();
+      var inferredIdx = -1;
+      for (var i = 0; i < matched.plans.length; i++) {
+        if (matched.plans[i].resolvedName(matched.name).trim().toLowerCase() ==
+            lowerName) {
+          inferredIdx = i;
+          break;
+        }
+      }
+      _selectedPlanIndex = inferredIdx >= 0
+          ? inferredIdx
+          : PresetRepository.findLegacyPlanIndex(_providerKey);
+    }
   }
 
   void _recomputeNextBillingIfAuto() {
@@ -192,6 +235,9 @@ class _SubscriptionFormScreenState
       _hasRenewalPrice = sub.renewalPrice != null;
       _voucherAmountCtrl.text = sub.voucherAmount?.toString() ?? '';
       _hasVoucher = sub.voucherAmount != null && sub.voucherAmount! > 0;
+      if (_hasRenewalPrice || _hasVoucher || sub.isShared) {
+        _showPriceOptions = true;
+      }
       _cycleCountCtrl.text = sub.billingCycleCount.toString();
       _totalSeatsCtrl.text = sub.totalSeats.toString();
       _mySeatsCtrl.text = sub.mySeats.toString();
@@ -230,14 +276,50 @@ class _SubscriptionFormScreenState
         _hasTiers = true;
         _setTiers(parsedTiers);
       }
+      final matched = PresetRepository.findByKey(
+        ref.read(presetCatalogProvider).presets,
+        sub.providerKey,
+      );
+      if (matched != null && matched.plans.isNotEmpty) {
+        final lowerName = sub.name.trim().toLowerCase();
+        var matchedIdx = -1;
+        for (var i = 0; i < matched.plans.length; i++) {
+          if (matched.plans[i]
+                  .resolvedName(matched.name)
+                  .trim()
+                  .toLowerCase() ==
+              lowerName) {
+            matchedIdx = i;
+            break;
+          }
+        }
+        _selectedPlanIndex = matchedIdx >= 0
+            ? matchedIdx
+            : PresetRepository.findLegacyPlanIndex(sub.providerKey);
+      }
     }
     if (mounted) setState(() => _loadingExisting = false);
+    if (!BrandIconCache.isDataImageUrl(_iconUrl) &&
+        BrandIconCache.extractDomain(_urlCtrl.text) != null &&
+        (_iconUrl == null ||
+            _iconUrl!.trim().isEmpty ||
+            BrandIconCache.instance.peekCached(
+                  iconUrl: _iconUrl,
+                  serviceUrl: _urlCtrl.text,
+                ) ==
+                null)) {
+      unawaited(_autoFetchIconForCurrentUrl(retryIfFailed: true));
+    }
   }
 
   @override
   void dispose() {
+    _urlFetchDebounce?.cancel();
+    _urlFocusNode.removeListener(_onUrlFocusChange);
+    _urlFocusNode.dispose();
     _cycleCountCtrl.removeListener(_recomputeNextBillingIfAuto);
     _presetScrollCtrl.dispose();
+    _companyListScrollCtrl.dispose();
     _nameFocusNode.dispose();
     _nameCtrl.dispose();
     _priceCtrl.dispose();
@@ -253,6 +335,229 @@ class _SubscriptionFormScreenState
       c.dispose();
     }
     super.dispose();
+  }
+
+  void _onUrlFocusChange() {
+    if (!_urlFocusNode.hasFocus) {
+      _urlFetchDebounce?.cancel();
+      unawaited(_autoFetchIconForCurrentUrl(retryIfFailed: false));
+    }
+  }
+
+  void _onUrlChanged(String _) {
+    setState(() {});
+    _urlFetchDebounce?.cancel();
+    _urlFetchDebounce = Timer(
+      const Duration(milliseconds: 550),
+      () => _autoFetchIconForCurrentUrl(retryIfFailed: false),
+    );
+  }
+
+  Future<void> _autoFetchIconForCurrentUrl({required bool retryIfFailed}) async {
+    if (!mounted || BrandIconCache.isDataImageUrl(_iconUrl)) return;
+    final rawUrl = _urlCtrl.text.trim();
+    final domain = BrandIconCache.extractDomain(rawUrl);
+    if (domain == null) {
+      if (BrandIconCache.extractManagedFaviconDomain(_iconUrl) != null &&
+          mounted) {
+        setState(() => _iconUrl = null);
+      }
+      return;
+    }
+
+    final hasExplicitNonManagedIcon = _iconUrl != null &&
+        _iconUrl!.trim().isNotEmpty &&
+        BrandIconCache.extractManagedFaviconDomain(_iconUrl) == null;
+    if (!hasExplicitNonManagedIcon) {
+      final autoIcon = BrandIconCache.defaultIconUrlForServiceUrl(rawUrl);
+      if (autoIcon != _iconUrl && mounted) {
+        setState(() => _iconUrl = autoIcon);
+      }
+    }
+
+    if (BrandIconCache.instance.peekCached(
+          iconUrl: _iconUrl,
+          serviceUrl: rawUrl,
+        ) !=
+        null) {
+      return;
+    }
+
+    await BrandIconCache.instance.resolveIcon(
+      iconUrl: _iconUrl,
+      serviceUrl: rawUrl,
+      retryIfFailed: retryIfFailed,
+    );
+    if (mounted) setState(() {});
+  }
+
+  bool get _isMobilePlatform =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.iOS ||
+          defaultTargetPlatform == TargetPlatform.android);
+
+  Widget _buildFormIconPicker(
+    BuildContext context,
+    AppLocalizations l10n, {
+    required bool editable,
+  }) {
+    final squircle = BrandSquircle(
+      iconName: _iconName,
+      brandColorHex: _brandColor,
+      iconUrl: _iconUrl,
+      serviceUrl: _urlCtrl.text,
+      size: 48,
+    );
+    if (!editable) return squircle;
+    return Tooltip(
+      message: l10n.customIconTapTooltip,
+      child: InkWell(
+        key: const Key('custom_icon_picker_trigger'),
+        borderRadius: BorderRadius.circular(13),
+        onTap: () => _openCustomIconSheet(context, l10n),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            squircle,
+            Positioned(
+              right: -2,
+              bottom: -2,
+              child: Container(
+                width: 18,
+                height: 18,
+                decoration: BoxDecoration(
+                  color: AppTheme.appleBlue,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: Theme.of(context).colorScheme.surface,
+                    width: 1.5,
+                  ),
+                ),
+                child: const Icon(
+                  CupertinoIcons.camera_fill,
+                  size: 10,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openCustomIconSheet(
+    BuildContext context,
+    AppLocalizations l10n,
+  ) async {
+    final isMobile = _isMobilePlatform;
+    final hasCustomDataIcon = BrandIconCache.isDataImageUrl(_iconUrl);
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l10n.customIconPickerTitle,
+                  style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  l10n.customIconCropHint,
+                  style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                      ),
+                ),
+                const SizedBox(height: 12),
+                ListTile(
+                  leading: const Icon(CupertinoIcons.photo),
+                  title: Text(l10n.customIconFromGallery),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    unawaited(_pickCustomIcon(fromCamera: false, l10n: l10n));
+                  },
+                ),
+                if (isMobile)
+                  ListTile(
+                    leading: const Icon(CupertinoIcons.camera),
+                    title: Text(l10n.customIconFromCamera),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      unawaited(_pickCustomIcon(fromCamera: true, l10n: l10n));
+                    },
+                  ),
+                if (hasCustomDataIcon)
+                  ListTile(
+                    leading: const Icon(
+                      CupertinoIcons.trash,
+                      color: AppTheme.appleRed,
+                    ),
+                    title: Text(
+                      l10n.customIconRemove,
+                      style: const TextStyle(color: AppTheme.appleRed),
+                    ),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      setState(() => _iconUrl = null);
+                      unawaited(
+                        _autoFetchIconForCurrentUrl(retryIfFailed: true),
+                      );
+                    },
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickCustomIcon({
+    required bool fromCamera,
+    required AppLocalizations l10n,
+  }) async {
+    try {
+      Uint8List? rawBytes;
+      if (_isMobilePlatform) {
+        final picker = ImagePicker();
+        final picked = await picker.pickImage(
+          source: fromCamera ? ImageSource.camera : ImageSource.gallery,
+          maxWidth: 1024,
+          maxHeight: 1024,
+        );
+        if (picked == null) return;
+        rawBytes = await picked.readAsBytes();
+      } else {
+        final files = await FilePicker.pickFiles(
+          type: FileType.image,
+        );
+        if (files.isEmpty) return;
+        rawBytes = await files.first.readAsBytes();
+      }
+      if (rawBytes.isEmpty) return;
+      final dataUrl = await CustomIconProcessor.processToDataUrl(rawBytes);
+      if (!mounted) return;
+      if (dataUrl == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.customIconProcessFailed)),
+        );
+        return;
+      }
+      setState(() => _iconUrl = dataUrl);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.customIconProcessFailed)),
+      );
+    }
   }
 
   void _setTiers(List<SubscriptionTier> next) {
@@ -329,49 +634,427 @@ class _SubscriptionFormScreenState
   }
 
   List<String> _suggestedTierChips() {
-    if (_providerKey != null) {
-      final matched =
-          _presets.where((p) => p.key == _providerKey).firstOrNull;
-      if (matched != null && matched.suggestedTiers.isNotEmpty) {
-        return matched.suggestedTiers;
-      }
+    final matched = PresetRepository.findByKey(
+      ref.read(presetCatalogProvider).presets,
+      _providerKey,
+    );
+    if (matched != null && matched.suggestedTiers.isNotEmpty) {
+      return matched.suggestedTiers;
     }
     return const ['SVIP', 'VIP'];
   }
 
-  void _applyPreset(ServicePreset preset, List<Category> cats) {
+  void _enableMultiTierDefaults() {
+    setState(() {
+      _hasTiers = true;
+      if (_tiers.isEmpty) {
+        final suggestions = _suggestedTierChips();
+        final baseDate = _nextBillingDate ??
+            DateTime.now().add(const Duration(days: 30));
+        if (suggestions.length >= 2) {
+          final startIdx = suggestions.length > 2 ? 1 : 0;
+          _setTiers([
+            SubscriptionTier(
+              name: suggestions[startIdx],
+              expiresAt: baseDate,
+            ),
+            SubscriptionTier(
+              name: suggestions[startIdx + 1],
+              expiresAt: baseDate,
+            ),
+          ]);
+        } else {
+          _setTiers([
+            SubscriptionTier(
+              name: suggestions.first,
+              expiresAt: baseDate,
+            ),
+          ]);
+        }
+      }
+    });
+    _syncPrimaryDateFromTiersIfNeeded();
+  }
+
+  void _applyPlanFields(ServicePreset preset, PresetPlan plan, int index) {
+    _nameCtrl.text = plan.resolvedName(preset.name);
+    _priceCtrl.text = plan.price.toString();
+    _currency = plan.currency ?? preset.currency;
+    _cycleUnit = plan.unit ?? preset.unit;
+    _cycleCountCtrl.text = (plan.count ?? preset.count).toString();
+    _selectedPlanIndex = index;
+  }
+
+  void _applyPreset(
+    ServicePreset preset,
+    List<Category> cats, {
+    int? planIndex,
+  }) {
     setState(() {
       _providerKey = preset.key;
       _suppressNameSuggestions = true;
-      _nameCtrl.text = preset.name;
       _iconName = preset.icon;
       _brandColor = preset.color;
-      _priceCtrl.text = preset.price.toString();
-      _currency = preset.currency;
-      _cycleUnit = preset.unit;
-      _cycleCountCtrl.text = preset.count.toString();
       _urlCtrl.text = preset.url;
-      _iconUrl = BrandIconCache.defaultIconUrlForServiceUrl(preset.url);
+      _iconUrl = (preset.iconUrl != null && preset.iconUrl!.isNotEmpty)
+          ? preset.iconUrl
+          : BrandIconCache.defaultIconUrlForServiceUrl(preset.url);
+      if (widget.subscriptionId == null && !preset.supportsStackedTiers) {
+        _hasTiers = false;
+        _setTiers(const []);
+      }
       final matchedCat =
           cats.where((c) => c.id == 'cat-${preset.category}').firstOrNull;
       if (matchedCat != null) {
         _categoryId = matchedCat.id;
+      }
+      if (preset.plans.isNotEmpty) {
+        final idx = (planIndex != null &&
+                planIndex >= 0 &&
+                planIndex < preset.plans.length)
+            ? planIndex
+            : PresetRepository.defaultPlanIndex(preset);
+        _applyPlanFields(preset, preset.plans[idx], idx);
+      } else {
+        _selectedPlanIndex = null;
+        _nameCtrl.text = preset.name;
+        _priceCtrl.text = preset.price.toString();
+        _currency = preset.currency;
+        _cycleUnit = preset.unit;
+        _cycleCountCtrl.text = preset.count.toString();
       }
     });
     _nameFocusNode.unfocus();
     _recomputeNextBillingIfAuto();
   }
 
+  void _applyPresetPlan(ServicePreset preset, int index) {
+    if (index < 0 || index >= preset.plans.length) return;
+    setState(() {
+      _providerKey = preset.key;
+      _suppressNameSuggestions = true;
+      _applyPlanFields(preset, preset.plans[index], index);
+    });
+    _nameFocusNode.unfocus();
+    _recomputeNextBillingIfAuto();
+  }
+
+  String _formatPlanPrice(PresetPlan plan, ServicePreset preset) {
+    final currency = plan.currency ?? preset.currency;
+    final priceStr = plan.price.truncateToDouble() == plan.price
+        ? plan.price.toStringAsFixed(0)
+        : plan.price.toString();
+    return '${CurrencyConverter.symbolFor(currency)}$priceStr';
+  }
+
+  Widget _buildPresetIconWithBadge(
+    ServicePreset p,
+    AppLocalizations l10n, {
+    double size = 46,
+  }) {
+    final squircle = BrandSquircle(
+      iconName: p.icon,
+      brandColorHex: p.color,
+      iconUrl: p.iconUrl,
+      serviceUrl: p.url,
+      size: size,
+    );
+    if (p.plans.length <= 1) return squircle;
+    return Stack(
+      children: [
+        squircle,
+        Positioned(
+          right: 0,
+          bottom: 0,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+            decoration: BoxDecoration(
+              color: AppTheme.appleBlue,
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(
+                color: Theme.of(context).colorScheme.surface,
+                width: 1,
+              ),
+            ),
+            child: Text(
+              l10n.presetTierCountBadge(p.plans.length),
+              style: const TextStyle(
+                fontSize: 9,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+                height: 1.1,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPresetTile(
+    ServicePreset p,
+    AppLocalizations l10n,
+    List<Category> cats, {
+    double width = 76,
+    double iconSize = 46,
+    bool showTwoLines = false,
+    VoidCallback? onTapOverride,
+  }) {
+    final selected = _providerKey == p.key;
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: onTapOverride ?? () => _applyPreset(p, cats),
+      child: Container(
+        width: width,
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
+        decoration: BoxDecoration(
+          color: selected
+              ? AppTheme.appleBlue.withValues(alpha: 0.1)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: selected ? AppTheme.appleBlue : Colors.transparent,
+            width: 1.4,
+          ),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _buildPresetIconWithBadge(p, l10n, size: iconSize),
+            const SizedBox(height: 5),
+            Text(
+              p.name,
+              maxLines: showTwoLines ? 2 : 1,
+              textAlign: TextAlign.center,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                color: selected ? AppTheme.appleBlue : null,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCategoryFilterBar({
+    required AppLocalizations l10n,
+    required String langCode,
+    required List<Category> cats,
+    required List<(String key, String zhLabel, String enLabel)>
+        catalogCategories,
+    required List<String> availableCatKeys,
+    required String? selectedCategory,
+    required bool expanded,
+    required Key expandBtnKey,
+    required Key collapseBtnKey,
+    required ValueChanged<String?> onSelectCategory,
+    required ValueChanged<bool> onToggleExpanded,
+    EdgeInsetsGeometry padding = EdgeInsets.zero,
+  }) {
+    Widget buildChip(String? key, String label) {
+      final isSelected = selectedCategory == key;
+      return ChoiceChip(
+        label: Text(label, style: const TextStyle(fontSize: 12)),
+        visualDensity: VisualDensity.compact,
+        showCheckmark: false,
+        selected: isSelected,
+        onSelected: (_) {
+          if (key == null) {
+            onSelectCategory(null);
+          } else {
+            onSelectCategory(selectedCategory == key ? null : key);
+          }
+        },
+      );
+    }
+
+    if (expanded) {
+      return Padding(
+        padding: padding,
+        child: Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            buildChip(null, l10n.allFilter),
+            for (final key in availableCatKeys)
+              buildChip(
+                key,
+                _presetCategoryLabel(key, langCode, cats, catalogCategories),
+              ),
+            Tooltip(
+              message: l10n.presetCollapseCategoriesTooltip,
+              child: ActionChip(
+                key: collapseBtnKey,
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                label: const Icon(CupertinoIcons.minus, size: 14),
+                onPressed: () => onToggleExpanded(false),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final visibleKeys = <String>[
+      for (final k in PresetRepository.featuredCategoryKeys)
+        if (availableCatKeys.contains(k)) k,
+      if (selectedCategory != null &&
+          !PresetRepository.featuredCategoryKeys.contains(selectedCategory) &&
+          availableCatKeys.contains(selectedCategory))
+        selectedCategory,
+    ];
+
+    final rowChips = <Widget>[
+      buildChip(null, l10n.allFilter),
+      for (final key in visibleKeys)
+        buildChip(
+          key,
+          _presetCategoryLabel(key, langCode, cats, catalogCategories),
+        ),
+    ];
+
+    return Padding(
+      padding: padding,
+      child: Row(
+        children: [
+          Flexible(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var i = 0; i < rowChips.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 6),
+                    rowChips[i],
+                  ],
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Tooltip(
+            message: l10n.presetExpandCategoriesTooltip,
+            child: ActionChip(
+              key: expandBtnKey,
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              label: const Icon(CupertinoIcons.add, size: 14),
+              onPressed: () => onToggleExpanded(true),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCompanyLetterFilterBar({
+    required AppLocalizations l10n,
+    required List<String> letters,
+    required String? selectedLetter,
+    required ValueChanged<String?> onSelectLetter,
+    EdgeInsetsGeometry padding = EdgeInsets.zero,
+  }) {
+    return SizedBox(
+      height: 34,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: padding,
+        children: [
+          ChoiceChip(
+            label: Text(l10n.allFilter, style: const TextStyle(fontSize: 12)),
+            visualDensity: VisualDensity.compact,
+            showCheckmark: false,
+            selected: selectedLetter == null,
+            onSelected: (_) => onSelectLetter(null),
+          ),
+          for (final letter in letters) ...[
+            const SizedBox(width: 6),
+            ChoiceChip(
+              label: Text(letter, style: const TextStyle(fontSize: 12)),
+              visualDensity: VisualDensity.compact,
+              showCheckmark: false,
+              selected: selectedLetter == letter,
+              onSelected: (_) =>
+                  onSelectLetter(selectedLetter == letter ? null : letter),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCompanyGroupItem(
+    BuildContext context,
+    CompanyPresetGroup group,
+    Widget Function(ServicePreset p) tileBuilder,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              decoration: BoxDecoration(
+                color: AppTheme.appleBlue.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Text(
+                group.initial,
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: AppTheme.appleBlue,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                group.displayName,
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            Text(
+              '(${group.presets.length})',
+              style: TextStyle(
+                fontSize: 12,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final p in group.presets) tileBuilder(p),
+          ],
+        ),
+      ],
+    );
+  }
+
   String _presetCategoryLabel(
     String key,
     String langCode,
     List<Category> cats,
+    List<(String key, String zhLabel, String enLabel)> catalogCategories,
   ) {
     final dbCat = cats.where((c) => c.id == 'cat-$key').firstOrNull;
     if (dbCat != null && dbCat.name.trim().isNotEmpty) {
       return dbCat.name;
     }
-    for (final entry in PresetRepository.presetCategories) {
+    for (final entry in catalogCategories) {
       if (entry.$1 == key) {
         return langCode.startsWith('zh') ? entry.$2 : entry.$3;
       }
@@ -397,6 +1080,11 @@ class _SubscriptionFormScreenState
     final langCode = Localizations.localeOf(context).languageCode;
     final cats = ref.watch(categoriesStreamProvider).asData?.value ?? [];
     final methods = ref.watch(paymentMethodsStreamProvider).asData?.value ?? [];
+    final catalog = ref.watch(presetCatalogProvider);
+    final presets = catalog.presets;
+    final activePreset = PresetRepository.findByKey(presets, _providerKey);
+    final showMultiTierCard =
+        _hasTiers || (activePreset?.supportsStackedTiers ?? false);
 
     return Scaffold(
       appBar: AppBar(
@@ -459,79 +1147,44 @@ class _SubscriptionFormScreenState
                   if (widget.subscriptionId == null) ...[
                     Builder(
                       builder: (context) {
-                        final availableCatKeys = PresetRepository
-                            .presetCategories
+                        final availableCatKeys = catalog.categories
                             .map((e) => e.$1)
                             .where(
-                              (k) => _presets.any((p) => p.category == k),
+                              (k) => presets.any((p) => p.category == k),
                             )
                             .toList();
                         final visiblePresets = _selectedPresetCategory == null
-                            ? _presets
-                            : _presets
+                            ? presets
+                            : presets
                                 .where(
                                   (p) => p.category == _selectedPresetCategory,
                                 )
                                 .toList();
-
-                        Widget buildPresetTile(
-                          ServicePreset p, {
-                          double width = 76,
-                        }) {
-                          final selected = _providerKey == p.key;
-                          return InkWell(
-                            borderRadius: BorderRadius.circular(14),
-                            onTap: () => _applyPreset(p, cats),
-                            child: Container(
-                              width: width,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 4,
-                                vertical: 5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: selected
-                                    ? AppTheme.appleBlue.withValues(alpha: 0.1)
-                                    : Colors.transparent,
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(
-                                  color: selected
-                                      ? AppTheme.appleBlue
-                                      : Colors.transparent,
-                                  width: 1.4,
-                                ),
-                              ),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  BrandSquircle(
-                                    iconName: p.icon,
-                                    brandColorHex: p.color,
-                                    serviceUrl: p.url,
-                                    size: 46,
-                                  ),
-                                  const SizedBox(height: 5),
-                                  Text(
-                                    p.name,
-                                    maxLines: _selectedPresetCategory == null
-                                        ? 1
-                                        : 2,
-                                    textAlign: TextAlign.center,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: selected
-                                          ? FontWeight.w700
-                                          : FontWeight.w500,
-                                      color: selected
-                                          ? AppTheme.appleBlue
-                                          : null,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          );
-                        }
+                        final companyGroups = _presetGroupMode ==
+                                _PresetGroupMode.byCompany
+                            ? PresetRepository.groupByCompany(
+                                presets,
+                                langCode: langCode,
+                                companies: catalog.companies,
+                              )
+                            : const <CompanyPresetGroup>[];
+                        final companyLetters = <String>[
+                          for (final g in companyGroups) g.initial,
+                        ].fold<List<String>>([], (acc, item) {
+                          if (!acc.contains(item)) acc.add(item);
+                          return acc;
+                        });
+                        final activeLetter =
+                            _selectedCompanyLetter != null &&
+                                    companyLetters
+                                        .contains(_selectedCompanyLetter)
+                                ? _selectedCompanyLetter
+                                : null;
+                        final filteredCompanyGroups = activeLetter == null
+                            ? companyGroups
+                            : companyGroups
+                                .where((g) => g.initial == activeLetter)
+                                .toList(growable: false);
 
                         return Card(
                           child: Padding(
@@ -558,7 +1211,9 @@ class _SubscriptionFormScreenState
                                             ),
                                       ),
                                     ),
-                                    if (_selectedPresetCategory == null) ...[
+                                    if (_presetGroupMode ==
+                                            _PresetGroupMode.byCategory &&
+                                        _selectedPresetCategory == null) ...[
                                       IconButton(
                                         visualDensity: VisualDensity.compact,
                                         icon: const Icon(
@@ -606,98 +1261,167 @@ class _SubscriptionFormScreenState
                                         },
                                       ),
                                     ],
-                                    TextButton(
+                                    IconButton(
+                                      visualDensity: VisualDensity.compact,
+                                      tooltip: l10n.presetSourcesManageTooltip,
+                                      icon: const Icon(
+                                        CupertinoIcons.cloud_download,
+                                        size: 17,
+                                      ),
                                       onPressed: () =>
-                                          _openPresetSheet(context, l10n, cats),
+                                          context.push('/settings/presets'),
+                                    ),
+                                    TextButton(
+                                      onPressed: () => _openPresetSheet(
+                                        context,
+                                        l10n,
+                                        cats,
+                                        catalog,
+                                      ),
                                       child: Text(
-                                        '${l10n.allPresets} (${_presets.length})',
+                                        '${l10n.allPresets} (${presets.length})',
                                       ),
                                     ),
                                   ],
                                 ),
                                 const SizedBox(height: 6),
-                                Builder(
-                                  builder: (context) {
-                                    final chips = <Widget>[
-                                      ChoiceChip(
-                                        label: Text(
-                                          l10n.allFilter,
-                                          style: const TextStyle(fontSize: 12),
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: CupertinoSlidingSegmentedControl<
+                                      _PresetGroupMode>(
+                                    groupValue: _presetGroupMode,
+                                    children: {
+                                      _PresetGroupMode.byCategory: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 4,
                                         ),
-                                        visualDensity: VisualDensity.compact,
-                                        showCheckmark: false,
-                                        selected:
-                                            _selectedPresetCategory == null,
-                                        onSelected: (_) => setState(
-                                          () => _selectedPresetCategory = null,
+                                        child: Text(
+                                          l10n.presetGroupByType,
+                                          style: const TextStyle(fontSize: 12.5),
                                         ),
                                       ),
-                                      for (final key in availableCatKeys)
-                                        ChoiceChip(
-                                          label: Text(
-                                            _presetCategoryLabel(
-                                              key,
-                                              langCode,
-                                              cats,
-                                            ),
-                                            style:
-                                                const TextStyle(fontSize: 12),
-                                          ),
-                                          visualDensity: VisualDensity.compact,
-                                          showCheckmark: false,
-                                          selected:
-                                              _selectedPresetCategory == key,
-                                          onSelected: (_) => setState(() {
-                                            _selectedPresetCategory =
-                                                _selectedPresetCategory == key
-                                                    ? null
-                                                    : key;
-                                          }),
+                                      _PresetGroupMode.byCompany: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 4,
                                         ),
-                                    ];
-                                    if (MediaQuery.sizeOf(context).width >=
-                                        560) {
-                                      return Wrap(
-                                        spacing: 6,
-                                        runSpacing: 6,
-                                        children: chips,
-                                      );
-                                    }
-                                    return SizedBox(
-                                      height: 36,
+                                        child: Text(
+                                          l10n.presetGroupByCompany,
+                                          style: const TextStyle(fontSize: 12.5),
+                                        ),
+                                      ),
+                                    },
+                                    onValueChanged: (mode) {
+                                      if (mode == null) return;
+                                      setState(() => _presetGroupMode = mode);
+                                    },
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                if (_presetGroupMode ==
+                                    _PresetGroupMode.byCategory) ...[
+                                  _buildCategoryFilterBar(
+                                    l10n: l10n,
+                                    langCode: langCode,
+                                    cats: cats,
+                                    catalogCategories: catalog.categories,
+                                    availableCatKeys: availableCatKeys,
+                                    selectedCategory: _selectedPresetCategory,
+                                    expanded: _categoriesExpanded,
+                                    expandBtnKey: const Key(
+                                      'preset_expand_categories_btn',
+                                    ),
+                                    collapseBtnKey: const Key(
+                                      'preset_collapse_categories_btn',
+                                    ),
+                                    onSelectCategory: (catKey) => setState(
+                                      () => _selectedPresetCategory = catKey,
+                                    ),
+                                    onToggleExpanded: (next) => setState(
+                                      () => _categoriesExpanded = next,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  if (_selectedPresetCategory == null)
+                                    SizedBox(
+                                      height: 86,
                                       child: ListView.separated(
+                                        controller: _presetScrollCtrl,
                                         scrollDirection: Axis.horizontal,
-                                        itemCount: chips.length,
+                                        itemCount: visiblePresets.length,
                                         separatorBuilder: (_, _) =>
                                             const SizedBox(width: 6),
-                                        itemBuilder: (_, i) => chips[i],
+                                        itemBuilder: (ctx, i) =>
+                                            _buildPresetTile(
+                                          visiblePresets[i],
+                                          l10n,
+                                          cats,
+                                        ),
                                       ),
-                                    );
-                                  },
-                                ),
-                                const SizedBox(height: 10),
-                                if (_selectedPresetCategory == null)
-                                  SizedBox(
-                                    height: 86,
-                                    child: ListView.separated(
-                                      controller: _presetScrollCtrl,
-                                      scrollDirection: Axis.horizontal,
-                                      itemCount: visiblePresets.length,
-                                      separatorBuilder: (_, _) =>
-                                          const SizedBox(width: 6),
-                                      itemBuilder: (ctx, i) =>
-                                          buildPresetTile(visiblePresets[i]),
+                                    )
+                                  else
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 8,
+                                      children: [
+                                        for (final p in visiblePresets)
+                                          _buildPresetTile(
+                                            p,
+                                            l10n,
+                                            cats,
+                                            width: 82,
+                                            showTwoLines: true,
+                                          ),
+                                      ],
                                     ),
-                                  )
-                                else
-                                  Wrap(
-                                    spacing: 8,
-                                    runSpacing: 8,
-                                    children: [
-                                      for (final p in visiblePresets)
-                                        buildPresetTile(p, width: 82),
-                                    ],
+                                ] else ...[
+                                  _buildCompanyLetterFilterBar(
+                                    l10n: l10n,
+                                    letters: companyLetters,
+                                    selectedLetter: activeLetter,
+                                    onSelectLetter: (l) => setState(
+                                      () => _selectedCompanyLetter = l,
+                                    ),
                                   ),
+                                  const SizedBox(height: 10),
+                                  ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                      maxHeight: (MediaQuery.sizeOf(context)
+                                                  .height *
+                                              0.62)
+                                          .clamp(480.0, 680.0),
+                                    ),
+                                    child: Scrollbar(
+                                      controller: _companyListScrollCtrl,
+                                      thumbVisibility: true,
+                                      child: ListView.separated(
+                                        key: const Key('preset_company_list'),
+                                        controller: _companyListScrollCtrl,
+                                        shrinkWrap: true,
+                                        itemCount: filteredCompanyGroups.length,
+                                        separatorBuilder: (_, _) =>
+                                            const Divider(height: 12),
+                                        itemBuilder: (ctx, i) {
+                                          final group =
+                                              filteredCompanyGroups[i];
+                                          return _buildCompanyGroupItem(
+                                            ctx,
+                                            group,
+                                            (p) => _buildPresetTile(
+                                              p,
+                                              l10n,
+                                              cats,
+                                              width: 78,
+                                              iconSize: 42,
+                                              showTwoLines: true,
+                                            ),
+                                          );
+                                        },
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ],
                             ),
                           ),
@@ -714,12 +1438,10 @@ class _SubscriptionFormScreenState
                         children: [
                           Row(
                             children: [
-                              BrandSquircle(
-                                iconName: _iconName,
-                                brandColorHex: _brandColor,
-                                iconUrl: _iconUrl,
-                                serviceUrl: _urlCtrl.text,
-                                size: 48,
+                              _buildFormIconPicker(
+                                context,
+                                l10n,
+                                editable: activePreset == null,
                               ),
                               const SizedBox(width: 12),
                               Expanded(
@@ -728,9 +1450,13 @@ class _SubscriptionFormScreenState
                                   focusNode: _nameFocusNode,
                                   decoration:
                                       InputDecoration(labelText: l10n.nameLabel),
-                                  onChanged: (_) => setState(
-                                    () => _suppressNameSuggestions = false,
-                                  ),
+                                  onChanged: (v) => setState(() {
+                                    _suppressNameSuggestions = false;
+                                    if (v.trim().isEmpty) {
+                                      _providerKey = null;
+                                      _selectedPlanIndex = null;
+                                    }
+                                  }),
                                   validator: (v) =>
                                       (v == null || v.trim().isEmpty)
                                           ? l10n.nameLabel
@@ -745,20 +1471,29 @@ class _SubscriptionFormScreenState
                               if (_suppressNameSuggestions || q.isEmpty) {
                                 return const SizedBox.shrink();
                               }
-                              final exactPresetSelected = _providerKey != null &&
-                                  _presets.any(
-                                    (p) =>
-                                        p.key == _providerKey &&
-                                        p.name.trim().toLowerCase() ==
-                                            q.toLowerCase(),
-                                  );
+                              final qLower = q.toLowerCase();
+                              final exactPresetSelected =
+                                  activePreset != null &&
+                                      (activePreset.name.trim().toLowerCase() ==
+                                              qLower ||
+                                          activePreset.plans.any(
+                                            (plan) =>
+                                                plan
+                                                    .resolvedName(
+                                                      activePreset.name,
+                                                    )
+                                                    .trim()
+                                                    .toLowerCase() ==
+                                                qLower,
+                                          ));
                               if (exactPresetSelected) {
                                 return const SizedBox.shrink();
                               }
                               final matches = PresetRepository.fuzzySearch(
-                                _presets,
+                                presets,
                                 q,
                                 limit: 6,
+                                companies: catalog.companies,
                               );
                               if (matches.isEmpty) {
                                 return const SizedBox.shrink();
@@ -846,6 +1581,7 @@ class _SubscriptionFormScreenState
                                               BrandSquircle(
                                                 iconName: matches[i].icon,
                                                 brandColorHex: matches[i].color,
+                                                iconUrl: matches[i].iconUrl,
                                                 serviceUrl: matches[i].url,
                                                 size: 30,
                                               ),
@@ -884,6 +1620,82 @@ class _SubscriptionFormScreenState
                                         ),
                                       ),
                                     ],
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                          Builder(
+                            builder: (context) {
+                              if (activePreset == null ||
+                                  activePreset.plans.isEmpty) {
+                                return const SizedBox.shrink();
+                              }
+                              return Container(
+                                key: const Key('preset_tier_bar'),
+                                width: double.infinity,
+                                margin: const EdgeInsets.only(top: 12),
+                                padding: const EdgeInsets.all(10),
+                                decoration: BoxDecoration(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .surfaceContainerHighest
+                                      .withValues(alpha: 0.38),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: AppTheme.appleBlue
+                                        .withValues(alpha: 0.22),
+                                  ),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        const Icon(
+                                          CupertinoIcons.layers_alt,
+                                          size: 14,
+                                          color: AppTheme.appleBlue,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Expanded(
+                                          child: Text(
+                                            '${l10n.presetPlanTierLabel} · ${activePreset.name}',
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600,
+                                              color: AppTheme.appleBlue,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Wrap(
+                                      spacing: 6,
+                                      runSpacing: 6,
+                                      children: [
+                                        for (var i = 0;
+                                            i < activePreset.plans.length;
+                                            i++)
+                                          ChoiceChip(
+                                            label: Text(
+                                              '${activePreset.plans[i].label} · ${_formatPlanPrice(activePreset.plans[i], activePreset)}/${_cycleLabelShort(l10n, activePreset.plans[i].unit ?? activePreset.unit, activePreset.plans[i].count ?? activePreset.count)}',
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                              ),
+                                            ),
+                                            visualDensity:
+                                                VisualDensity.compact,
+                                            showCheckmark: false,
+                                            selected: _selectedPlanIndex == i,
+                                            onSelected: (_) => _applyPresetPlan(
+                                              activePreset,
+                                              i,
+                                            ),
+                                          ),
+                                      ],
+                                    ),
                                   ],
                                 ),
                               );
@@ -951,17 +1763,27 @@ class _SubscriptionFormScreenState
                                   decoration: InputDecoration(
                                     labelText: l10n.currencyLabel,
                                   ),
+                                  selectedItemBuilder: (_) => CurrencyConverter
+                                      .defaultFallbackUsdRates.keys
+                                      .map(
+                                        (c) => Align(
+                                          alignment:
+                                              AlignmentDirectional.centerStart,
+                                          child: CurrencyLabelRow(
+                                            currency: c,
+                                            languageCode: langCode,
+                                          ),
+                                        ),
+                                      )
+                                      .toList(),
                                   items: CurrencyConverter
                                       .defaultFallbackUsdRates.keys
                                       .map(
                                         (c) => DropdownMenuItem(
                                           value: c,
-                                          child: Text(
-                                            CurrencyConverter.labelFor(
-                                              c,
-                                              langCode,
-                                            ),
-                                            overflow: TextOverflow.ellipsis,
+                                          child: CurrencyLabelRow(
+                                            currency: c,
+                                            languageCode: langCode,
                                           ),
                                         ),
                                       )
@@ -1066,125 +1888,272 @@ class _SubscriptionFormScreenState
                                   setState(() => _renewalMode = v.first),
                             ),
                             const SizedBox(height: 6),
-                            SwitchListTile(
-                              dense: true,
-                              contentPadding: EdgeInsets.zero,
-                              title: Text(l10n.enableRenewalPriceSwitch),
-                              value: _hasRenewalPrice,
-                              onChanged: (v) => setState(() {
-                                _hasRenewalPrice = v;
-                                if (!v) _renewalPriceCtrl.clear();
-                              }),
-                            ),
-                            if (_hasRenewalPrice) ...[
-                              TextFormField(
-                                controller: _renewalPriceCtrl,
-                                keyboardType:
-                                    const TextInputType.numberWithOptions(
-                                  decimal: true,
-                                ),
-                                decoration: InputDecoration(
-                                  labelText: l10n.renewalPriceLabel,
-                                  hintText: l10n.renewalPriceHint,
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                            ],
-                            SwitchListTile(
-                              dense: true,
-                              contentPadding: EdgeInsets.zero,
-                              title: Text(l10n.enableVoucherSwitch),
-                              value: _hasVoucher,
-                              onChanged: (v) => setState(() {
-                                _hasVoucher = v;
-                                if (!v) _voucherAmountCtrl.clear();
-                              }),
-                            ),
-                            if (_hasVoucher) ...[
-                              TextFormField(
-                                controller: _voucherAmountCtrl,
-                                keyboardType:
-                                    const TextInputType.numberWithOptions(
-                                  decimal: true,
-                                ),
-                                decoration: InputDecoration(
-                                  labelText: l10n.voucherAmountLabel,
-                                  hintText: l10n.voucherAmountHint,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                            ],
                           ],
-                          if (widget.subscriptionId == null) ...[
-                            const SizedBox(height: 8),
-                            CheckboxListTile(
-                              contentPadding: EdgeInsets.zero,
-                              controlAffinity: ListTileControlAffinity.leading,
-                              title: Text(l10n.recordInitialPaymentLabel),
-                              value: _recordInitialPayment,
-                              onChanged: (v) => setState(
-                                () => _recordInitialPayment = v ?? false,
+                          const Divider(height: 16),
+                          InkWell(
+                              key: const Key('advanced_pricing_toggle'),
+                              borderRadius: BorderRadius.circular(10),
+                              onTap: () => setState(
+                                () => _showPriceOptions = !_showPriceOptions,
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 6,
+                                  horizontal: 2,
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(
+                                      CupertinoIcons.slider_horizontal_3,
+                                      size: 16,
+                                      color: AppTheme.appleBlue,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            l10n.morePricingOptionsTitle,
+                                            style: const TextStyle(
+                                              fontSize: 13.5,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                          if (!_showPriceOptions)
+                                            Text(
+                                              l10n.morePricingOptionsHint,
+                                              style: TextStyle(
+                                                fontSize: 11.5,
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .onSurfaceVariant,
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                    if (!_showPriceOptions &&
+                                        (_hasRenewalPrice ||
+                                            _hasVoucher ||
+                                            _isShared ||
+                                            _recordInitialPayment))
+                                      Container(
+                                        margin: const EdgeInsets.only(right: 6),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6,
+                                          vertical: 2,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: AppTheme.appleBlue
+                                              .withValues(alpha: 0.14),
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                        ),
+                                        child: Text(
+                                          '${(_hasRenewalPrice ? 1 : 0) + (_hasVoucher ? 1 : 0) + (_isShared ? 1 : 0) + (_recordInitialPayment ? 1 : 0)}',
+                                          style: const TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                            color: AppTheme.appleBlue,
+                                          ),
+                                        ),
+                                      ),
+                                    Icon(
+                                      _showPriceOptions
+                                          ? CupertinoIcons.chevron_up
+                                          : CupertinoIcons.chevron_down,
+                                      size: 15,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurfaceVariant,
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
-                          ],
+                            if (_showPriceOptions) ...[
+                              if (_subscriptionType != 'one_time') ...[
+                                SwitchListTile(
+                                  visualDensity:
+                                      const VisualDensity(vertical: -2),
+                                  contentPadding: EdgeInsets.zero,
+                                  title: Text(l10n.enableRenewalPriceSwitch),
+                                  value: _hasRenewalPrice,
+                                  onChanged: (v) => setState(() {
+                                    _hasRenewalPrice = v;
+                                    if (!v) _renewalPriceCtrl.clear();
+                                  }),
+                                ),
+                                if (_hasRenewalPrice) ...[
+                                  TextFormField(
+                                    controller: _renewalPriceCtrl,
+                                    keyboardType:
+                                        const TextInputType.numberWithOptions(
+                                      decimal: true,
+                                    ),
+                                    decoration: InputDecoration(
+                                      labelText: l10n.renewalPriceLabel,
+                                      hintText: l10n.renewalPriceHint,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                ],
+                                SwitchListTile(
+                                  visualDensity:
+                                      const VisualDensity(vertical: -2),
+                                  contentPadding: EdgeInsets.zero,
+                                  title: Text(l10n.enableVoucherSwitch),
+                                  value: _hasVoucher,
+                                  onChanged: (v) => setState(() {
+                                    _hasVoucher = v;
+                                    if (!v) _voucherAmountCtrl.clear();
+                                  }),
+                                ),
+                                if (_hasVoucher) ...[
+                                  TextFormField(
+                                    controller: _voucherAmountCtrl,
+                                    keyboardType:
+                                        const TextInputType.numberWithOptions(
+                                      decimal: true,
+                                    ),
+                                    decoration: InputDecoration(
+                                      labelText: l10n.voucherAmountLabel,
+                                      hintText: l10n.voucherAmountHint,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                ],
+                              ],
+                              SwitchListTile(
+                                visualDensity:
+                                    const VisualDensity(vertical: -2),
+                                contentPadding: EdgeInsets.zero,
+                                title: Text(l10n.isSharedLabel),
+                                value: _isShared,
+                                onChanged: (v) => setState(() => _isShared = v),
+                              ),
+                              if (_isShared) ...[
+                                const SizedBox(height: 4),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: TextFormField(
+                                        controller: _totalSeatsCtrl,
+                                        keyboardType: TextInputType.number,
+                                        decoration: InputDecoration(
+                                          labelText: l10n.totalSeatsLabel,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: TextFormField(
+                                        controller: _mySeatsCtrl,
+                                        keyboardType: TextInputType.number,
+                                        decoration: InputDecoration(
+                                          labelText: l10n.mySeatsLabel,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 10),
+                                TextFormField(
+                                  controller: _myShareCtrl,
+                                  keyboardType:
+                                      const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                                  decoration: InputDecoration(
+                                    labelText: l10n.customMyShareLabel,
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  children: [
+                                    for (var i = 0; i < _members.length; i++)
+                                      InputChip(
+                                        label: Text(
+                                          '${_members[i]['name']} (${_members[i]['amount']})',
+                                        ),
+                                        onDeleted: () =>
+                                            setState(() => _members.removeAt(i)),
+                                      ),
+                                    ActionChip(
+                                      avatar: const Icon(
+                                        CupertinoIcons.add,
+                                        size: 16,
+                                      ),
+                                      label: Text(l10n.addMember),
+                                      onPressed: () =>
+                                          _addMemberDialog(context, l10n),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                              ],
+                              if (widget.subscriptionId == null)
+                                SwitchListTile(
+                                  visualDensity:
+                                      const VisualDensity(vertical: -2),
+                                  contentPadding: EdgeInsets.zero,
+                                  title: Text(l10n.recordInitialPaymentLabel),
+                                  subtitle: Text(
+                                    l10n.recordInitialPaymentSubtitle,
+                                  ),
+                                  value: _recordInitialPayment,
+                                  onChanged: (v) => setState(
+                                    () => _recordInitialPayment = v,
+                                  ),
+                                ),
+                              if (activePreset == null && !_hasTiers)
+                                SwitchListTile(
+                                  visualDensity:
+                                      const VisualDensity(vertical: -2),
+                                  contentPadding: EdgeInsets.zero,
+                                  title: Text(l10n.enableCustomMultiTierSwitch),
+                                  value: _hasTiers,
+                                  onChanged: (v) {
+                                    if (v) {
+                                      _enableMultiTierDefaults();
+                                    }
+                                  },
+                                ),
+                            ],
                         ],
                       ),
                     ),
                   ),
                   const SizedBox(height: 12),
 
-                  // Multi-Tier Stacked Membership Card (above Dates Card)
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          SwitchListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: Text(l10n.multiTierToggleTitle),
-                            subtitle: Text(
-                              l10n.multiTierToggleSubtitle,
-                              style: const TextStyle(fontSize: 12),
-                            ),
-                            value: _hasTiers,
-                            onChanged: (v) {
-                              setState(() {
-                                _hasTiers = v;
-                                if (v && _tiers.isEmpty) {
-                                  final suggestions = _suggestedTierChips();
-                                  final baseDate = _nextBillingDate ??
-                                      DateTime.now().add(
-                                        const Duration(days: 30),
-                                      );
-                                  if (suggestions.length >= 2) {
-                                    final startIdx =
-                                        suggestions.length > 2 ? 1 : 0;
-                                    _setTiers([
-                                      SubscriptionTier(
-                                        name: suggestions[startIdx],
-                                        expiresAt: baseDate,
-                                      ),
-                                      SubscriptionTier(
-                                        name: suggestions[startIdx + 1],
-                                        expiresAt: baseDate,
-                                      ),
-                                    ]);
-                                  } else {
-                                    _setTiers([
-                                      SubscriptionTier(
-                                        name: suggestions.first,
-                                        expiresAt: baseDate,
-                                      ),
-                                    ]);
-                                  }
+                  // Multi-Tier Stacked Membership Card (shown only for stacked presets or custom enabled)
+                  if (showMultiTierCard) ...[
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SwitchListTile(
+                              contentPadding: EdgeInsets.zero,
+                              title: Text(l10n.multiTierToggleTitle),
+                              subtitle: Text(
+                                l10n.multiTierToggleSubtitle,
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                              value: _hasTiers,
+                              onChanged: (v) {
+                                if (v) {
+                                  _enableMultiTierDefaults();
+                                } else {
+                                  setState(() => _hasTiers = false);
                                 }
-                              });
-                              if (v) {
-                                _syncPrimaryDateFromTiersIfNeeded();
-                              }
-                            },
-                          ),
+                              },
+                            ),
                           if (_hasTiers) ...[
                             const SizedBox(height: 6),
                             Text(
@@ -1424,6 +2393,7 @@ class _SubscriptionFormScreenState
                     ),
                   ),
                   const SizedBox(height: 12),
+                  ],
 
                   // Dates Card
                   Card(
@@ -1511,83 +2481,6 @@ class _SubscriptionFormScreenState
                                   DateTime.now().add(const Duration(days: 7)),
                               onPick: (d) => setState(() => _trialEndDate = d),
                             ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-
-                  // AA Carpool Card
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          SwitchListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: Text(l10n.isSharedLabel),
-                            value: _isShared,
-                            onChanged: (v) => setState(() => _isShared = v),
-                          ),
-                          if (_isShared) ...[
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: TextFormField(
-                                    controller: _totalSeatsCtrl,
-                                    keyboardType: TextInputType.number,
-                                    decoration: InputDecoration(
-                                      labelText: l10n.totalSeatsLabel,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: TextFormField(
-                                    controller: _mySeatsCtrl,
-                                    keyboardType: TextInputType.number,
-                                    decoration: InputDecoration(
-                                      labelText: l10n.mySeatsLabel,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 10),
-                            TextFormField(
-                              controller: _myShareCtrl,
-                              keyboardType:
-                                  const TextInputType.numberWithOptions(
-                                decimal: true,
-                              ),
-                              decoration: InputDecoration(
-                                labelText: l10n.customMyShareLabel,
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: [
-                                for (var i = 0; i < _members.length; i++)
-                                  InputChip(
-                                    label: Text(
-                                      '${_members[i]['name']} (${_members[i]['amount']})',
-                                    ),
-                                    onDeleted: () =>
-                                        setState(() => _members.removeAt(i)),
-                                  ),
-                                ActionChip(
-                                  avatar:
-                                      const Icon(CupertinoIcons.add, size: 16),
-                                  label: Text(l10n.addMember),
-                                  onPressed: () =>
-                                      _addMemberDialog(context, l10n),
-                                ),
-                              ],
-                            ),
-                          ],
                         ],
                       ),
                     ),
@@ -1691,36 +2584,14 @@ class _SubscriptionFormScreenState
                             ),
                           ],
                           const SizedBox(height: 12),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: TextFormField(
-                                  controller: _urlCtrl,
-                                  decoration:
-                                      InputDecoration(labelText: l10n.urlLabel),
-                                  onChanged: (_) => setState(() {}),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              IconButton.filledTonal(
-                                tooltip: l10n.fetchIconTooltip,
-                                icon: const Icon(CupertinoIcons.cloud_download),
-                                onPressed: () async {
-                                  final autoIcon =
-                                      BrandIconCache.defaultIconUrlForServiceUrl(
-                                    _urlCtrl.text,
-                                  );
-                                  if (autoIcon == null) return;
-                                  setState(() => _iconUrl = autoIcon);
-                                  await BrandIconCache.instance.resolveIcon(
-                                    iconUrl: autoIcon,
-                                    serviceUrl: _urlCtrl.text,
-                                    forceRefresh: true,
-                                  );
-                                  if (mounted) setState(() {});
-                                },
-                              ),
-                            ],
+                          TextFormField(
+                            controller: _urlCtrl,
+                            focusNode: _urlFocusNode,
+                            decoration:
+                                InputDecoration(labelText: l10n.urlLabel),
+                            onChanged: _onUrlChanged,
+                            onEditingComplete: () =>
+                                _autoFetchIconForCurrentUrl(retryIfFailed: false),
                           ),
                           const SizedBox(height: 12),
                           TextFormField(
@@ -1745,46 +2616,60 @@ class _SubscriptionFormScreenState
     BuildContext context,
     AppLocalizations l10n,
     List<Category> cats,
+    PresetCatalog catalog,
   ) async {
+    final presets = catalog.presets;
+    final langCode = Localizations.localeOf(context).languageCode;
     var query = '';
     String? selectedCat;
+    var groupMode = _presetGroupMode;
+    var categoriesExpanded = false;
+    String? selectedCompanyLetter;
+
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheetState) {
-          final catPool = selectedCat == null
-              ? _presets
-              : _presets.where((p) => p.category == selectedCat).toList();
+          final availableCatKeys = catalog.categories
+              .map((e) => e.$1)
+              .where((k) => presets.any((p) => p.category == k))
+              .toList();
+          final catPool = (groupMode == _PresetGroupMode.byCategory &&
+                  selectedCat != null)
+              ? presets.where((p) => p.category == selectedCat).toList()
+              : presets;
           final items = query.trim().isEmpty
               ? catPool
-              : PresetRepository.fuzzySearch(catPool, query, limit: 0);
-          final presetCats = cats
-              .where(
-                (c) => _presets.any(
-                  (p) => p.category == c.id.replaceFirst('cat-', ''),
-                ),
-              )
-              .toList();
-          final catChips = <Widget>[
-            ChoiceChip(
-              label: Text(l10n.allFilter),
-              showCheckmark: false,
-              selected: selectedCat == null,
-              onSelected: (_) => setSheetState(() => selectedCat = null),
-            ),
-            for (final c in presetCats)
-              ChoiceChip(
-                label: Text(c.name),
-                showCheckmark: false,
-                selected: selectedCat == c.id.replaceFirst('cat-', ''),
-                onSelected: (_) => setSheetState(() {
-                  final key = c.id.replaceFirst('cat-', '');
-                  selectedCat = selectedCat == key ? null : key;
-                }),
-              ),
-          ];
-          final isWideSheet = MediaQuery.sizeOf(ctx).width >= 520;
+              : PresetRepository.fuzzySearch(
+                  catPool,
+                  query,
+                  limit: 0,
+                  companies: catalog.companies,
+                );
+          final companyGroups = groupMode == _PresetGroupMode.byCompany
+              ? PresetRepository.groupByCompany(
+                  items,
+                  langCode: langCode,
+                  companies: catalog.companies,
+                )
+              : const <CompanyPresetGroup>[];
+          final companyLetters = <String>[
+            for (final g in companyGroups) g.initial,
+          ].fold<List<String>>([], (acc, item) {
+            if (!acc.contains(item)) acc.add(item);
+            return acc;
+          });
+          final activeLetter = selectedCompanyLetter != null &&
+                  companyLetters.contains(selectedCompanyLetter)
+              ? selectedCompanyLetter
+              : null;
+          final filteredCompanyGroups = activeLetter == null
+              ? companyGroups
+              : companyGroups
+                  .where((g) => g.initial == activeLetter)
+                  .toList(growable: false);
+
           return DraggableScrollableSheet(
             expand: false,
             initialChildSize: 0.82,
@@ -1800,72 +2685,162 @@ class _SubscriptionFormScreenState
                     onChanged: (v) => setSheetState(() => query = v),
                   ),
                 ),
-                if (isWideSheet)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: catChips,
-                      ),
-                    ),
-                  )
-                else
-                  SizedBox(
-                    height: 38,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      itemCount: catChips.length,
-                      separatorBuilder: (_, _) => const SizedBox(width: 8),
-                      itemBuilder: (_, i) => catChips[i],
-                    ),
-                  ),
-                const SizedBox(height: 6),
-                Expanded(
-                  child: GridView.builder(
-                    controller: scrollCtrl,
-                    padding: const EdgeInsets.all(16),
-                    gridDelegate:
-                        const SliverGridDelegateWithMaxCrossAxisExtent(
-                      maxCrossAxisExtent: 110,
-                      mainAxisSpacing: 14,
-                      crossAxisSpacing: 12,
-                      childAspectRatio: 0.85,
-                    ),
-                    itemCount: items.length,
-                    itemBuilder: (_, i) {
-                      final p = items[i];
-                      return InkWell(
-                        borderRadius: BorderRadius.circular(14),
-                        onTap: () {
-                          _applyPreset(p, cats);
-                          Navigator.pop(ctx);
-                        },
-                        child: Column(
-                          children: [
-                            BrandSquircle(
-                              iconName: p.icon,
-                              brandColorHex: p.color,
-                              serviceUrl: p.url,
-                              size: 52,
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              p.name,
-                              maxLines: 2,
-                              textAlign: TextAlign.center,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 11.5),
-                            ),
-                          ],
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: CupertinoSlidingSegmentedControl<_PresetGroupMode>(
+                      groupValue: groupMode,
+                      children: {
+                        _PresetGroupMode.byCategory: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          child: Text(
+                            l10n.presetGroupByType,
+                            style: const TextStyle(fontSize: 12.5),
+                          ),
                         ),
-                      );
-                    },
+                        _PresetGroupMode.byCompany: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          child: Text(
+                            l10n.presetGroupByCompany,
+                            style: const TextStyle(fontSize: 12.5),
+                          ),
+                        ),
+                      },
+                      onValueChanged: (mode) {
+                        if (mode == null) return;
+                        setSheetState(() => groupMode = mode);
+                      },
+                    ),
                   ),
                 ),
+                const SizedBox(height: 8),
+                if (groupMode == _PresetGroupMode.byCategory) ...[
+                  _buildCategoryFilterBar(
+                    l10n: l10n,
+                    langCode: langCode,
+                    cats: cats,
+                    catalogCategories: catalog.categories,
+                    availableCatKeys: availableCatKeys,
+                    selectedCategory: selectedCat,
+                    expanded: categoriesExpanded,
+                    expandBtnKey: const Key('sheet_expand_categories_btn'),
+                    collapseBtnKey: const Key('sheet_collapse_categories_btn'),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    onSelectCategory: (k) =>
+                        setSheetState(() => selectedCat = k),
+                    onToggleExpanded: (next) =>
+                        setSheetState(() => categoriesExpanded = next),
+                  ),
+                  const SizedBox(height: 6),
+                  Expanded(
+                    child: items.isEmpty
+                        ? Center(
+                            child: Text(
+                              l10n.presetNoMatchingTemplates,
+                              style: TextStyle(
+                                color: Theme.of(ctx)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                              ),
+                            ),
+                          )
+                        : GridView.builder(
+                            controller: scrollCtrl,
+                            padding: const EdgeInsets.all(16),
+                            gridDelegate:
+                                const SliverGridDelegateWithMaxCrossAxisExtent(
+                              maxCrossAxisExtent: 110,
+                              mainAxisSpacing: 14,
+                              crossAxisSpacing: 12,
+                              childAspectRatio: 0.85,
+                            ),
+                            itemCount: items.length,
+                            itemBuilder: (_, i) {
+                              final p = items[i];
+                              return InkWell(
+                                borderRadius: BorderRadius.circular(14),
+                                onTap: () {
+                                  _applyPreset(p, cats);
+                                  Navigator.pop(ctx);
+                                },
+                                child: Column(
+                                  children: [
+                                    _buildPresetIconWithBadge(
+                                      p,
+                                      l10n,
+                                      size: 52,
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      p.name,
+                                      maxLines: 2,
+                                      textAlign: TextAlign.center,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(fontSize: 11.5),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                ] else ...[
+                  _buildCompanyLetterFilterBar(
+                    l10n: l10n,
+                    letters: companyLetters,
+                    selectedLetter: activeLetter,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    onSelectLetter: (l) =>
+                        setSheetState(() => selectedCompanyLetter = l),
+                  ),
+                  const SizedBox(height: 6),
+                  Expanded(
+                    child: filteredCompanyGroups.isEmpty
+                        ? Center(
+                            child: Text(
+                              l10n.presetNoMatchingTemplates,
+                              style: TextStyle(
+                                color: Theme.of(ctx)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                              ),
+                            ),
+                          )
+                        : ListView.separated(
+                            controller: scrollCtrl,
+                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+                            itemCount: filteredCompanyGroups.length,
+                            separatorBuilder: (_, _) =>
+                                const Divider(height: 20),
+                            itemBuilder: (cCtx, i) {
+                              final group = filteredCompanyGroups[i];
+                              return _buildCompanyGroupItem(
+                                cCtx,
+                                group,
+                                (p) => _buildPresetTile(
+                                  p,
+                                  l10n,
+                                  cats,
+                                  width: 86,
+                                  iconSize: 50,
+                                  showTwoLines: true,
+                                  onTapOverride: () {
+                                    _applyPreset(p, cats);
+                                    Navigator.pop(ctx);
+                                  },
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                ],
               ],
             ),
           );
