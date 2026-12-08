@@ -95,9 +95,9 @@ flutter test
 # 构建 Windows Release 桌面应用
 flutter build windows --release
 
-# macOS 上构建 iOS / macOS（需 Xcode）
-flutter build macos --release
-flutter build ios --no-codesign
+# macOS 上构建 macOS / iOS（需 Xcode）
+./deploy/build-macos.sh
+./deploy/build-ios.sh --no-codesign
 ```
 
 ---

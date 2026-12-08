@@ -114,6 +114,7 @@ iSubscribe/
 ├── .gitattributes
 ├── deploy/                   # 一键构建与部署辅助脚本
 │   ├── build-win.cmd         # Windows 一键构建脚本（含 GUI 控制台）
+│   ├── build-macos.sh        # macOS 一键构建脚本（Release .app + zip）
 │   ├── build-ios.sh          # macOS 一键构建 iOS / unsigned IPA 脚本
 │   └── scripts/              # PowerShell 构建 GUI 实现
 ├── docs/
@@ -170,7 +171,8 @@ flutter run -d windows   # 或在 macOS 上运行 -d macos / -d ios
 
 也可使用仓库内置一键构建脚本：
 - **Windows**：双击或运行 `deploy\build-win.cmd`
-- **macOS / iOS**：运行 `./deploy/build-ios.sh`（支持 `--no-codesign` 生成未签名 IPA）
+- **macOS**：运行 `./deploy/build-macos.sh`（默认生成 Release `.app` 与 zip）
+- **iOS**：运行 `./deploy/build-ios.sh`（支持 `--no-codesign` 生成未签名 IPA）
 
 ### 3. 订阅官方扩展预设库 (`iSubscribe-Presets`)
 

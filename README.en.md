@@ -113,6 +113,7 @@ iSubscribe/
 ├── .gitattributes
 ├── deploy/                     # Build & deployment helper scripts
 │   ├── build-win.cmd           # Windows one-click build script (with GUI)
+│   ├── build-macos.sh          # macOS one-click build script (Release .app + zip)
 │   ├── build-ios.sh            # macOS build script for iOS / unsigned IPA
 │   └── scripts/                # PowerShell build GUI implementation
 ├── docs/
@@ -169,7 +170,8 @@ flutter run -d windows   # or -d macos / -d ios on macOS
 
 You can also use the included build helpers:
 - **Windows**: run `deploy\build-win.cmd`
-- **macOS / iOS**: run `./deploy/build-ios.sh` (supports `--no-codesign` for unsigned IPA packaging)
+- **macOS**: run `./deploy/build-macos.sh` (defaults to a Release `.app` and zip)
+- **iOS**: run `./deploy/build-ios.sh` (supports `--no-codesign` for unsigned IPA packaging)
 
 ### 3. Subscribe to Official Extended Presets (`iSubscribe-Presets`)
 
