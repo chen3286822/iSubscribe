@@ -44,29 +44,29 @@ class AppDatabase extends _$AppDatabase {
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-        onCreate: (m) async {
-          await m.createAll();
-          await _seedInitialData();
-        },
-        onUpgrade: (m, from, to) async {
-          if (from < 2) {
-            await m.addColumn(subscriptions, subscriptions.iconUrl);
-            await m.addColumn(subscriptions, subscriptions.renewalPrice);
-            await m.addColumn(subscriptions, subscriptions.voucherAmount);
-            await _seedCategoriesAndPayments(insertOnlyIfMissing: true);
-          }
-          if (from < 3) {
-            await m.addColumn(subscriptions, subscriptions.tiersJson);
-          }
-          if (from < 4) {
-            await _seedCategoriesAndPayments(insertOnlyIfMissing: true);
-          }
-          if (from < 5) {
-            await _seedCategoriesAndPayments(insertOnlyIfMissing: true);
-            await migrateLegacyDefaultCategories();
-          }
-        },
-      );
+    onCreate: (m) async {
+      await m.createAll();
+      await _seedInitialData();
+    },
+    onUpgrade: (m, from, to) async {
+      if (from < 2) {
+        await m.addColumn(subscriptions, subscriptions.iconUrl);
+        await m.addColumn(subscriptions, subscriptions.renewalPrice);
+        await m.addColumn(subscriptions, subscriptions.voucherAmount);
+        await _seedCategoriesAndPayments(insertOnlyIfMissing: true);
+      }
+      if (from < 3) {
+        await m.addColumn(subscriptions, subscriptions.tiersJson);
+      }
+      if (from < 4) {
+        await _seedCategoriesAndPayments(insertOnlyIfMissing: true);
+      }
+      if (from < 5) {
+        await _seedCategoriesAndPayments(insertOnlyIfMissing: true);
+        await migrateLegacyDefaultCategories();
+      }
+    },
+  );
 
   Future<void> _seedInitialData() async {
     final now = DateTime.now().millisecondsSinceEpoch;
@@ -166,63 +166,66 @@ class AppDatabase extends _$AppDatabase {
   /// without overwriting any categories customized by the user.
   Future<void> migrateLegacyDefaultCategories() async {
     final now = DateTime.now().millisecondsSinceEpoch;
-    final legacyUpdates = <({
-      String id,
-      String legacyName,
-      int? legacySortOrder,
-      String newName,
-      String? newColor,
-      int newSortOrder,
-    })>[
-      (
-        id: 'cat-ai',
-        legacyName: 'AI 与效率',
-        legacySortOrder: null,
-        newName: 'AI 服务',
-        newColor: null,
-        newSortOrder: 1,
-      ),
-      (
-        id: 'cat-cloud',
-        legacyName: '云服务与存储',
-        legacySortOrder: null,
-        newName: '云存储与网盘',
-        newColor: null,
-        newSortOrder: 4,
-      ),
-      (
-        id: 'cat-entertainment',
-        legacyName: '影音娱乐',
-        legacySortOrder: null,
-        newName: '视频与流媒体',
-        newColor: null,
-        newSortOrder: 5,
-      ),
-      (
-        id: 'cat-shopping',
-        legacyName: '电商与生活会员',
-        legacySortOrder: 4,
-        newName: '电商与生活会员',
-        newColor: null,
-        newSortOrder: 7,
-      ),
-      (
-        id: 'cat-gaming',
-        legacyName: '游戏订阅',
-        legacySortOrder: null,
-        newName: '游戏与加速',
-        newColor: '#107C10',
-        newSortOrder: 8,
-      ),
-      (
-        id: 'cat-network',
-        legacyName: '网络与服务器',
-        legacySortOrder: null,
-        newName: '服务器与域名',
-        newColor: null,
-        newSortOrder: 9,
-      ),
-    ];
+    final legacyUpdates =
+        <
+          ({
+            String id,
+            String legacyName,
+            int? legacySortOrder,
+            String newName,
+            String? newColor,
+            int newSortOrder,
+          })
+        >[
+          (
+            id: 'cat-ai',
+            legacyName: 'AI 与效率',
+            legacySortOrder: null,
+            newName: 'AI 服务',
+            newColor: null,
+            newSortOrder: 1,
+          ),
+          (
+            id: 'cat-cloud',
+            legacyName: '云服务与存储',
+            legacySortOrder: null,
+            newName: '云存储与网盘',
+            newColor: null,
+            newSortOrder: 4,
+          ),
+          (
+            id: 'cat-entertainment',
+            legacyName: '影音娱乐',
+            legacySortOrder: null,
+            newName: '视频与流媒体',
+            newColor: null,
+            newSortOrder: 5,
+          ),
+          (
+            id: 'cat-shopping',
+            legacyName: '电商与生活会员',
+            legacySortOrder: 4,
+            newName: '电商与生活会员',
+            newColor: null,
+            newSortOrder: 7,
+          ),
+          (
+            id: 'cat-gaming',
+            legacyName: '游戏订阅',
+            legacySortOrder: null,
+            newName: '游戏与加速',
+            newColor: '#107C10',
+            newSortOrder: 8,
+          ),
+          (
+            id: 'cat-network',
+            legacyName: '网络与服务器',
+            legacySortOrder: null,
+            newName: '服务器与域名',
+            newColor: null,
+            newSortOrder: 9,
+          ),
+        ];
 
     await transaction(() async {
       for (final item in legacyUpdates) {
@@ -268,8 +271,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   Stream<List<BillingRecord>> watchBillingRecords({String? subscriptionId}) {
-    final query = select(billingRecords)
-      ..where((t) => t.deletedAtMs.isNull());
+    final query = select(billingRecords)..where((t) => t.deletedAtMs.isNull());
     if (subscriptionId != null) {
       query.where((t) => t.subscriptionId.equals(subscriptionId));
     }
@@ -299,8 +301,9 @@ class AppDatabase extends _$AppDatabase {
   }
 
   Stream<List<ExchangeRate>> watchExchangeRates() {
-    return (select(exchangeRates)..where((t) => t.baseCurrency.equals('USD')))
-        .watch();
+    return (select(
+      exchangeRates,
+    )..where((t) => t.baseCurrency.equals('USD'))).watch();
   }
 
   // --- Queries & Mutations ---
@@ -337,10 +340,11 @@ class AppDatabase extends _$AppDatabase {
       select(userSettings).get();
 
   Future<UserSetting> getOrCreateSettings() async {
-    final existing = await (select(userSettings)
-          ..where((t) => t.deletedAtMs.isNull())
-          ..limit(1))
-        .getSingleOrNull();
+    final existing =
+        await (select(userSettings)
+              ..where((t) => t.deletedAtMs.isNull())
+              ..limit(1))
+            .getSingleOrNull();
     if (existing != null) return existing;
     final now = DateTime.now().millisecondsSinceEpoch;
     final created = UserSetting(
@@ -359,9 +363,9 @@ class AppDatabase extends _$AppDatabase {
   }
 
   Future<Map<String, double>> getUsdRatesMap() async {
-    final rows = await (select(exchangeRates)
-          ..where((t) => t.baseCurrency.equals('USD')))
-        .get();
+    final rows = await (select(
+      exchangeRates,
+    )..where((t) => t.baseCurrency.equals('USD'))).get();
     final map = <String, double>{...CurrencyConverter.defaultFallbackUsdRates};
     for (final row in rows) {
       if (row.rate > 0) {
@@ -378,7 +382,8 @@ class AppDatabase extends _$AppDatabase {
     if (settings.customRatesJson != null &&
         settings.customRatesJson!.trim().isNotEmpty) {
       try {
-        final decoded = jsonDecode(settings.customRatesJson!) as Map<String, dynamic>;
+        final decoded =
+            jsonDecode(settings.customRatesJson!) as Map<String, dynamic>;
         for (final entry in decoded.entries) {
           final val = (entry.value as num?)?.toDouble();
           if (val != null && val > 0) {
@@ -407,6 +412,37 @@ class AppDatabase extends _$AppDatabase {
         isDirty: const Value(true),
       ),
     );
+  }
+
+  /// Keeps [keepId], moves its rivals' billing history onto it, and tombstones the rivals.
+  Future<void> mergeSubscriptions({
+    required String keepId,
+    required List<String> dropIds,
+  }) async {
+    final drops = dropIds.where((id) => id.isNotEmpty && id != keepId).toSet();
+    if (drops.isEmpty) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await transaction(() async {
+      for (final dropId in drops) {
+        await (update(billingRecords)..where(
+              (t) => t.subscriptionId.equals(dropId) & t.deletedAtMs.isNull(),
+            ))
+            .write(
+              BillingRecordsCompanion(
+                subscriptionId: Value(keepId),
+                updatedAtMs: Value(now),
+                isDirty: const Value(true),
+              ),
+            );
+        await (update(subscriptions)..where((t) => t.id.equals(dropId))).write(
+          SubscriptionsCompanion(
+            deletedAtMs: Value(now),
+            updatedAtMs: Value(now),
+            isDirty: const Value(true),
+          ),
+        );
+      }
+    });
   }
 
   /// Snapshots the initial purchase payment into [billingRecords] without advancing [nextBillingDate]
@@ -479,7 +515,8 @@ class AppDatabase extends _$AppDatabase {
         ),
       );
 
-      if (sub.subscriptionType != 'one_time' && sub.billingCycleUnit != 'once') {
+      if (sub.subscriptionType != 'one_time' &&
+          sub.billingCycleUnit != 'once') {
         final currentNext = parseDate(sub.nextBillingDate) ?? draft.billedDate;
         final next = BillingCalculator.advanceBillingDate(
           currentNext,
@@ -520,8 +557,9 @@ class AppDatabase extends _$AppDatabase {
     final tiers = SubscriptionTier.parseList(sub.tiersJson);
     if (tiers.isEmpty || tierIndex < 0 || tierIndex >= tiers.length) {
       await recordPayment(sub, billedDate: billedDate);
-      return (select(subscriptions)..where((t) => t.id.equals(sub.id)))
-          .getSingleOrNull();
+      return (select(
+        subscriptions,
+      )..where((t) => t.id.equals(sub.id))).getSingleOrNull();
     }
 
     final refDate = billedDate ?? DateTime.now();
@@ -582,11 +620,13 @@ class AppDatabase extends _$AppDatabase {
       await (update(subscriptions)..where((t) => t.id.equals(sub.id))).write(
         SubscriptionsCompanion(
           tiersJson: Value(SubscriptionTier.encodeList(updatedTiers)),
-          nextBillingDate: (sub.subscriptionType != 'one_time' &&
+          nextBillingDate:
+              (sub.subscriptionType != 'one_time' &&
                   resolution.primaryNextDate != null)
               ? Value(formatDate(resolution.primaryNextDate!))
               : const Value.absent(),
-          endDate: (sub.subscriptionType == 'one_time' &&
+          endDate:
+              (sub.subscriptionType == 'one_time' &&
                   resolution.finalExpiresAt != null)
               ? Value(formatDate(resolution.finalExpiresAt!))
               : const Value.absent(),
@@ -596,8 +636,9 @@ class AppDatabase extends _$AppDatabase {
       );
     });
 
-    return (select(subscriptions)..where((t) => t.id.equals(sub.id)))
-        .getSingleOrNull();
+    return (select(
+      subscriptions,
+    )..where((t) => t.id.equals(sub.id))).getSingleOrNull();
   }
 
   Future<void> upsertBillingRecord(BillingRecordsCompanion entry) async {
@@ -647,10 +688,12 @@ class AppDatabase extends _$AppDatabase {
       UserSettingsCompanion.insert(
         id: current.id,
         baseCurrency: Value(baseCurrency ?? current.baseCurrency),
-        monthlyBudget:
-            clearBudget ? const Value(null) : Value(monthlyBudget ?? current.monthlyBudget),
-        defaultRemindDaysJson:
-            Value(defaultRemindDaysJson ?? current.defaultRemindDaysJson),
+        monthlyBudget: clearBudget
+            ? const Value(null)
+            : Value(monthlyBudget ?? current.monthlyBudget),
+        defaultRemindDaysJson: Value(
+          defaultRemindDaysJson ?? current.defaultRemindDaysJson,
+        ),
         customRatesJson: Value(customRatesJson ?? current.customRatesJson),
         createdAtMs: current.createdAtMs,
         updatedAtMs: now,
@@ -660,7 +703,10 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
-  Future<void> saveExchangeRates(Map<String, double> usdRates, int fetchedAtMs) async {
+  Future<void> saveExchangeRates(
+    Map<String, double> usdRates,
+    int fetchedAtMs,
+  ) async {
     await transaction(() async {
       for (final entry in usdRates.entries) {
         if (entry.value <= 0) continue;
@@ -717,15 +763,18 @@ class AppDatabase extends _$AppDatabase {
             .write(const SubscriptionsCompanion(isDirty: Value(false)));
       }
       if (billingRecordIds.isNotEmpty) {
-        await (update(billingRecords)..where((t) => t.id.isIn(billingRecordIds)))
+        await (update(billingRecords)
+              ..where((t) => t.id.isIn(billingRecordIds)))
             .write(const BillingRecordsCompanion(isDirty: Value(false)));
       }
       if (categoryIds.isNotEmpty) {
-        await (update(categories)..where((t) => t.id.isIn(categoryIds)))
-            .write(const CategoriesCompanion(isDirty: Value(false)));
+        await (update(categories)..where((t) => t.id.isIn(categoryIds))).write(
+          const CategoriesCompanion(isDirty: Value(false)),
+        );
       }
       if (paymentMethodIds.isNotEmpty) {
-        await (update(paymentMethods)..where((t) => t.id.isIn(paymentMethodIds)))
+        await (update(paymentMethods)
+              ..where((t) => t.id.isIn(paymentMethodIds)))
             .write(const PaymentMethodsCompanion(isDirty: Value(false)));
       }
       if (userSettingIds.isNotEmpty) {
@@ -744,38 +793,48 @@ class AppDatabase extends _$AppDatabase {
   }) async {
     await transaction(() async {
       for (final item in remoteCategories) {
-        final local = await (select(categories)..where((t) => t.id.equals(item.id)))
-            .getSingleOrNull();
+        final local = await (select(
+          categories,
+        )..where((t) => t.id.equals(item.id))).getSingleOrNull();
         if (local == null || item.updatedAtMs >= local.updatedAtMs) {
-          await into(categories).insertOnConflictUpdate(item.copyWith(isDirty: false));
+          await into(categories)
+              .insertOnConflictUpdate(item.copyWith(isDirty: false));
         }
       }
       for (final item in remotePaymentMethods) {
-        final local = await (select(paymentMethods)..where((t) => t.id.equals(item.id)))
-            .getSingleOrNull();
+        final local = await (select(
+          paymentMethods,
+        )..where((t) => t.id.equals(item.id))).getSingleOrNull();
         if (local == null || item.updatedAtMs >= local.updatedAtMs) {
-          await into(paymentMethods).insertOnConflictUpdate(item.copyWith(isDirty: false));
+          await into(paymentMethods)
+              .insertOnConflictUpdate(item.copyWith(isDirty: false));
         }
       }
       for (final item in remoteUserSettings) {
-        final local = await (select(userSettings)..where((t) => t.id.equals(item.id)))
-            .getSingleOrNull();
+        final local = await (select(
+          userSettings,
+        )..where((t) => t.id.equals(item.id))).getSingleOrNull();
         if (local == null || item.updatedAtMs >= local.updatedAtMs) {
-          await into(userSettings).insertOnConflictUpdate(item.copyWith(isDirty: false));
+          await into(userSettings)
+              .insertOnConflictUpdate(item.copyWith(isDirty: false));
         }
       }
       for (final item in remoteSubscriptions) {
-        final local = await (select(subscriptions)..where((t) => t.id.equals(item.id)))
-            .getSingleOrNull();
+        final local = await (select(
+          subscriptions,
+        )..where((t) => t.id.equals(item.id))).getSingleOrNull();
         if (local == null || item.updatedAtMs >= local.updatedAtMs) {
-          await into(subscriptions).insertOnConflictUpdate(item.copyWith(isDirty: false));
+          await into(subscriptions)
+              .insertOnConflictUpdate(item.copyWith(isDirty: false));
         }
       }
       for (final item in remoteBillingRecords) {
-        final local = await (select(billingRecords)..where((t) => t.id.equals(item.id)))
-            .getSingleOrNull();
+        final local = await (select(
+          billingRecords,
+        )..where((t) => t.id.equals(item.id))).getSingleOrNull();
         if (local == null || item.updatedAtMs >= local.updatedAtMs) {
-          await into(billingRecords).insertOnConflictUpdate(item.copyWith(isDirty: false));
+          await into(billingRecords)
+              .insertOnConflictUpdate(item.copyWith(isDirty: false));
         }
       }
     });

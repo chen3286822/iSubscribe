@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/database/app_database.dart';
+import '../core/sync/duplicate_sync_hook.dart';
 import '../core/notifications/notification_service.dart';
 import '../core/widget/widget_snapshot_service.dart';
 import 'local_only_backend.dart';
@@ -286,6 +287,7 @@ class SyncController extends Notifier<SyncState> {
         final subs = await db.getAllNonDeletedSubscriptions();
         await NotificationService.instance.rescheduleAll(subs);
         await WidgetSnapshotService.syncFromDatabase(db);
+        await duplicateSyncScan?.call();
       } else {
         state = state.copyWith(
           status: SyncRunStatus.error,
@@ -308,7 +310,10 @@ class SyncController extends Notifier<SyncState> {
       if (state.isNasConnected) {
         final rates = await SelfHostedBackend.fetchRates(state.serverUrl);
         if (rates.isNotEmpty) {
-          await db.saveExchangeRates(rates, DateTime.now().millisecondsSinceEpoch);
+          await db.saveExchangeRates(
+            rates,
+            DateTime.now().millisecondsSinceEpoch,
+          );
           return true;
         }
       }
@@ -322,7 +327,10 @@ class SyncController extends Notifier<SyncState> {
           (k, v) => MapEntry(k.toUpperCase(), (v as num).toDouble()),
         );
         parsed['USD'] = 1.0;
-        await db.saveExchangeRates(parsed, DateTime.now().millisecondsSinceEpoch);
+        await db.saveExchangeRates(
+          parsed,
+          DateTime.now().millisecondsSinceEpoch,
+        );
         return true;
       }
     } catch (_) {}

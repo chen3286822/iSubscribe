@@ -31,6 +31,8 @@ dependencies:
   intl: ^0.20.3
   yaml: ^3.1.4
   crypto: ^3.0.6
+  icloud_calendar:
+    path: packages/icloud_calendar
 
 dev_dependencies:
   flutter_test:

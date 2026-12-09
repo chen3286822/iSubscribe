@@ -28,5 +28,9 @@
 	<string>MainMenu</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>用于把扣费日写入 iCloud 中单独的「iSubscribe」日历，并在关闭开关时删除该日历。不会修改其他日历。</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>用于把扣费日写入 iCloud 中单独的「iSubscribe」日历，并在关闭开关时删除该日历。需要完整访问才能更新和删除这些日程，不会修改其他日历。</string>
 </dict>
 </plist>

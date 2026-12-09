@@ -162,6 +162,34 @@
   "copyLink": "Copy URL",
   "resetLink": "Reset URL",
   "copiedToClipboard": "Copied to clipboard",
+  "icloudCalendarTitle": "Write to iCloud Calendar",
+  "icloudCalendarSubtitle": "Creates a separate “iSubscribe” calendar in iCloud and fills it with upcoming billing days from this device. Reminders follow each subscription. Does not use your NAS. Turning this off deletes that calendar and leaves your other calendars unchanged.",
+  "icloudCalendarRemoveTitle": "Stop writing and delete the calendar",
+  "icloudCalendarRemoveBody": "This deletes the “iSubscribe” calendar from iCloud, including the billing events this app wrote. Your other calendars stay as they are.",
+  "icloudCalendarSyncedAt": "Last write: {time}",
+  "@icloudCalendarSyncedAt": {
+    "placeholders": {
+      "time": { "type": "String" }
+    }
+  },
+  "icloudCalendarSyncNow": "Update now",
+  "icloudCalendarErrorPermission": "Calendar access is off. Allow iSubscribe full calendar access in System Settings so it can update and remove this calendar.",
+  "icloudCalendarErrorNoIcloud": "iCloud Calendar is not signed in on this device, so there is nowhere to write.",
+  "icloudCalendarErrorFailed": "Could not write to iCloud Calendar. Try again in a moment.",
+  "icloudCalendarErrorUnsupported": "This system cannot write to iCloud Calendar.",
+  "duplicateReviewTitle": "Possible duplicate subscriptions",
+  "duplicateReviewBody": "These subscriptions share a name but were created separately. Merging moves the other billing history onto the one you keep, then deletes the others.",
+  "duplicateReviewMerge": "Keep this one and merge the rest",
+  "duplicateReviewDelete": "Delete this one",
+  "duplicateReviewKeepAll": "Keep all of these",
+  "duplicateReviewLater": "Later",
+  "duplicateReviewNoDate": "No next billing date",
+  "duplicateReviewUpdated": "Updated {time}",
+  "@duplicateReviewUpdated": {
+    "placeholders": {
+      "time": { "type": "String" }
+    }
+  },
   "preferencesSection": "Currency, Budget & FX Rates",
   "baseCurrency": "Base Currency",
   "refreshRates": "Refresh FX Rates",

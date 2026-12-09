@@ -422,6 +422,72 @@ class AppLocalizationsEn extends AppLocalizations {
   String get copiedToClipboard => 'Copied to clipboard';
 
   @override
+  String get icloudCalendarTitle => 'Write to iCloud Calendar';
+
+  @override
+  String get icloudCalendarSubtitle =>
+      'Creates a separate “iSubscribe” calendar in iCloud and fills it with upcoming billing days from this device. Reminders follow each subscription. Does not use your NAS. Turning this off deletes that calendar and leaves your other calendars unchanged.';
+
+  @override
+  String get icloudCalendarRemoveTitle =>
+      'Stop writing and delete the calendar';
+
+  @override
+  String get icloudCalendarRemoveBody =>
+      'This deletes the “iSubscribe” calendar from iCloud, including the billing events this app wrote. Your other calendars stay as they are.';
+
+  @override
+  String icloudCalendarSyncedAt(String time) {
+    return 'Last write: $time';
+  }
+
+  @override
+  String get icloudCalendarSyncNow => 'Update now';
+
+  @override
+  String get icloudCalendarErrorPermission =>
+      'Calendar access is off. Allow iSubscribe full calendar access in System Settings so it can update and remove this calendar.';
+
+  @override
+  String get icloudCalendarErrorNoIcloud =>
+      'iCloud Calendar is not signed in on this device, so there is nowhere to write.';
+
+  @override
+  String get icloudCalendarErrorFailed =>
+      'Could not write to iCloud Calendar. Try again in a moment.';
+
+  @override
+  String get icloudCalendarErrorUnsupported =>
+      'This system cannot write to iCloud Calendar.';
+
+  @override
+  String get duplicateReviewTitle => 'Possible duplicate subscriptions';
+
+  @override
+  String get duplicateReviewBody =>
+      'These subscriptions share a name but were created separately. Merging moves the other billing history onto the one you keep, then deletes the others.';
+
+  @override
+  String get duplicateReviewMerge => 'Keep this one and merge the rest';
+
+  @override
+  String get duplicateReviewDelete => 'Delete this one';
+
+  @override
+  String get duplicateReviewKeepAll => 'Keep all of these';
+
+  @override
+  String get duplicateReviewLater => 'Later';
+
+  @override
+  String get duplicateReviewNoDate => 'No next billing date';
+
+  @override
+  String duplicateReviewUpdated(String time) {
+    return 'Updated $time';
+  }
+
+  @override
   String get preferencesSection => 'Currency, Budget & FX Rates';
 
   @override

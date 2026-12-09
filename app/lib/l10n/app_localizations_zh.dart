@@ -418,6 +418,68 @@ class AppLocalizationsZh extends AppLocalizations {
   String get copiedToClipboard => '已复制到剪贴板';
 
   @override
+  String get icloudCalendarTitle => '写入 iCloud 日历';
+
+  @override
+  String get icloudCalendarSubtitle =>
+      '在 iCloud 单独创建一个「iSubscribe」日历，把本机算出的未来扣费日写进去，提醒沿用每条订阅的提前提醒。不访问 NAS。关闭后会删除这个日历，其他日历不受影响。';
+
+  @override
+  String get icloudCalendarRemoveTitle => '停止写入并删除日历';
+
+  @override
+  String get icloudCalendarRemoveBody =>
+      '将从 iCloud 删除「iSubscribe」日历，以及里面由本 App 写入的扣费日程。你的其他日历不会受影响。';
+
+  @override
+  String icloudCalendarSyncedAt(String time) {
+    return '上次写入：$time';
+  }
+
+  @override
+  String get icloudCalendarSyncNow => '立即更新';
+
+  @override
+  String get icloudCalendarErrorPermission =>
+      '没有日历完整访问权限。请在系统设置里允许 iSubscribe 完全访问日历后，才能写入和删除这个日历。';
+
+  @override
+  String get icloudCalendarErrorNoIcloud => '这台设备没有登录 iCloud 日历，暂时无法写入。';
+
+  @override
+  String get icloudCalendarErrorFailed => '写入 iCloud 日历失败，请稍后再试。';
+
+  @override
+  String get icloudCalendarErrorUnsupported => '当前系统不支持写入 iCloud 日历。';
+
+  @override
+  String get duplicateReviewTitle => '发现重复订阅';
+
+  @override
+  String get duplicateReviewBody =>
+      '这些订阅名称相同，但是各自创建的。合并会把其余几条的扣费记录转到你留下的那条，并删除其余几条。';
+
+  @override
+  String get duplicateReviewMerge => '保留这条，合并其余';
+
+  @override
+  String get duplicateReviewDelete => '删除这条';
+
+  @override
+  String get duplicateReviewKeepAll => '这组都保留';
+
+  @override
+  String get duplicateReviewLater => '稍后处理';
+
+  @override
+  String get duplicateReviewNoDate => '没有下次扣费日';
+
+  @override
+  String duplicateReviewUpdated(String time) {
+    return '更新于 $time';
+  }
+
+  @override
   String get preferencesSection => '币种、预算与汇率';
 
   @override

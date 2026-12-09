@@ -2,3 +2,5 @@
 "NSCameraUsageDescription" = "Used to take a photo for customizing a subscription service icon.";
 "NSPhotoLibraryUsageDescription" = "Used to select an image from your photo library for a custom subscription icon or receipt parsing.";
 "NSLocalNetworkUsageDescription" = "Used to connect to your self-hosted NAS sync server on your local network or virtual private network (e.g., Tailscale).";
+"NSCalendarsUsageDescription" = "Used to write billing days into a separate iSubscribe calendar in iCloud, and to delete that calendar when you turn the switch off. Other calendars are left unchanged.";
+"NSCalendarsFullAccessUsageDescription" = "Used to write billing days into a separate iSubscribe calendar in iCloud, and to delete that calendar when you turn the switch off. Full access is required to update and remove those events. Other calendars are left unchanged.";

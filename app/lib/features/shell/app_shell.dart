@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/sync/duplicate_review_controller.dart';
 import '../../core/presets/preset_source_service.dart';
+import 'duplicate_review_dialog.dart';
 import '../../core/security/app_lock_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widget/widget_snapshot_service.dart';
@@ -23,6 +25,7 @@ class AppShell extends ConsumerStatefulWidget {
 class _AppShellState extends ConsumerState<AppShell> {
   final _pinController = TextEditingController();
   String? _pinError;
+  bool _reviewOpen = false;
 
   @override
   void initState() {
@@ -44,8 +47,9 @@ class _AppShellState extends ConsumerState<AppShell> {
             s.enabled && s.type == PresetSourceType.remoteUrl && s.url != null,
       );
       if (!hasRemote) return;
-      final res =
-          await ref.read(presetCatalogProvider.notifier).refreshAllRemoteSources();
+      final res = await ref
+          .read(presetCatalogProvider.notifier)
+          .refreshAllRemoteSources();
       if (!mounted || res.okCount <= 0) return;
       final l10n = AppLocalizations.of(context);
       final messenger = ScaffoldMessenger.of(context);
@@ -66,11 +70,34 @@ class _AppShellState extends ConsumerState<AppShell> {
     super.dispose();
   }
 
+  void _openDuplicateReview() {
+    if (_reviewOpen || !mounted) return;
+    final review = ref.read(duplicateReviewProvider);
+    if (!review.shouldPrompt || review.groups.isEmpty) return;
+    if (ref.read(securityControllerProvider).isLocked) return;
+    _reviewOpen = true;
+    ref.read(duplicateReviewProvider.notifier).markPromptShown();
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const DuplicateReviewDialog(),
+    ).whenComplete(() {
+      _reviewOpen = false;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final security = ref.watch(securityControllerProvider);
     final syncState = ref.watch(syncControllerProvider);
+    ref.listen(duplicateReviewProvider, (prev, next) {
+      final opened = next.shouldPrompt && !(prev?.shouldPrompt ?? false);
+      if (!opened || security.isLocked) return;
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _openDuplicateReview(),
+      );
+    });
 
     if (security.isLocked) {
       return _buildLockScreen(context, l10n, security);
@@ -81,16 +108,29 @@ class _AppShellState extends ConsumerState<AppShell> {
 
     final destinations = [
       (l10n.navDashboard, CupertinoIcons.house, CupertinoIcons.house_fill),
-      (l10n.navSubscriptions, CupertinoIcons.layers, CupertinoIcons.layers_fill),
-      (l10n.navCalendar, CupertinoIcons.calendar, CupertinoIcons.calendar_today),
-      (l10n.navAnalytics, CupertinoIcons.chart_bar, CupertinoIcons.chart_bar_fill),
+      (
+        l10n.navSubscriptions,
+        CupertinoIcons.layers,
+        CupertinoIcons.layers_fill,
+      ),
+      (
+        l10n.navCalendar,
+        CupertinoIcons.calendar,
+        CupertinoIcons.calendar_today,
+      ),
+      (
+        l10n.navAnalytics,
+        CupertinoIcons.chart_bar,
+        CupertinoIcons.chart_bar_fill,
+      ),
       (l10n.navSettings, CupertinoIcons.gear, CupertinoIcons.gear_solid),
     ];
 
     if (isDesktop) {
       final isDark = Theme.of(context).brightness == Brightness.dark;
-      final sidebarBg =
-          isDark ? const Color(0xFF141416) : const Color(0xFFF0F0F5);
+      final sidebarBg = isDark
+          ? const Color(0xFF141416)
+          : const Color(0xFFF0F0F5);
       return Scaffold(
         body: Row(
           children: [
@@ -158,7 +198,8 @@ class _AppShellState extends ConsumerState<AppShell> {
                               borderRadius: BorderRadius.circular(12),
                               child: InkWell(
                                 borderRadius: BorderRadius.circular(12),
-                                onTap: () => widget.navigationShell.goBranch(index),
+                                onTap: () =>
+                                    widget.navigationShell.goBranch(index),
                                 child: Padding(
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 12,
@@ -172,8 +213,8 @@ class _AppShellState extends ConsumerState<AppShell> {
                                         color: selected
                                             ? AppTheme.appleBlue
                                             : Theme.of(context)
-                                                .colorScheme
-                                                .onSurfaceVariant,
+                                                  .colorScheme
+                                                  .onSurfaceVariant,
                                       ),
                                       const SizedBox(width: 12),
                                       Expanded(
@@ -188,8 +229,8 @@ class _AppShellState extends ConsumerState<AppShell> {
                                             color: selected
                                                 ? AppTheme.appleBlue
                                                 : Theme.of(context)
-                                                    .colorScheme
-                                                    .onSurface,
+                                                      .colorScheme
+                                                      .onSurface,
                                           ),
                                         ),
                                       ),
@@ -258,9 +299,8 @@ class _AppShellState extends ConsumerState<AppShell> {
                   const SizedBox(height: 14),
                   Text(
                     l10n.enterPinToUnlock,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
+                    style: Theme.of(context).textTheme.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w600),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 16),
@@ -287,7 +327,9 @@ class _AppShellState extends ConsumerState<AppShell> {
                     TextButton.icon(
                       onPressed: () => ref
                           .read(securityControllerProvider.notifier)
-                          .authenticateWithBiometrics(l10n.unlockWithBiometrics),
+                          .authenticateWithBiometrics(
+                            l10n.unlockWithBiometrics,
+                          ),
                       icon: const Icon(Icons.fingerprint),
                       label: Text(l10n.unlockWithBiometrics),
                     ),
@@ -302,8 +344,9 @@ class _AppShellState extends ConsumerState<AppShell> {
   }
 
   void _tryUnlock(AppLocalizations l10n) {
-    final ok =
-        ref.read(securityControllerProvider.notifier).verifyPin(_pinController.text);
+    final ok = ref
+        .read(securityControllerProvider.notifier)
+        .verifyPin(_pinController.text);
     if (!ok) {
       setState(() => _pinError = l10n.wrongPin);
     } else {
@@ -342,7 +385,9 @@ class _SyncStatusPill extends ConsumerWidget {
 
     final shortTime = syncState.lastSyncAtMs != null
         ? (() {
-            final dt = DateTime.fromMillisecondsSinceEpoch(syncState.lastSyncAtMs!);
+            final dt = DateTime.fromMillisecondsSinceEpoch(
+              syncState.lastSyncAtMs!,
+            );
             return '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
           })()
         : null;
@@ -351,7 +396,8 @@ class _SyncStatusPill extends ConsumerWidget {
         : (syncState.isWebdavConnected && shortTime != null ? shortTime : null);
 
     return Tooltip(
-      message: syncState.lastMessage ??
+      message:
+          syncState.lastMessage ??
           (subLine != null ? '$label ($subLine)' : label),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
@@ -363,12 +409,11 @@ class _SyncStatusPill extends ConsumerWidget {
                 if (!context.mounted) return;
                 final msg = res.success
                     ? (syncState.isNasConnected
-                        ? '${l10n.syncConnectedBadge} · v${res.serverVersion ?? syncState.lastSyncVersion} (↑${res.pushedCount} ↓${res.pulledCount})'
-                        : '${l10n.webdavSyncedBadge} (↑${res.pushedCount} ↓${res.pulledCount})')
+                          ? '${l10n.syncConnectedBadge} · v${res.serverVersion ?? syncState.lastSyncVersion} (↑${res.pushedCount} ↓${res.pulledCount})'
+                          : '${l10n.webdavSyncedBadge} (↑${res.pushedCount} ↓${res.pulledCount})')
                     : (res.message ?? l10n.syncErrorBadge);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(msg)),
-                );
+                ScaffoldMessenger.of(context)
+                    .showSnackBar(SnackBar(content: Text(msg)));
               }
             : () => context.go('/settings'),
         child: Container(
@@ -376,9 +421,7 @@ class _SyncStatusPill extends ConsumerWidget {
           decoration: BoxDecoration(
             color: Theme.of(context).cardColor,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: dotColor.withValues(alpha: 0.35),
-            ),
+            border: Border.all(color: dotColor.withValues(alpha: 0.35)),
           ),
           child: Row(
             children: [
@@ -409,9 +452,7 @@ class _SyncStatusPill extends ConsumerWidget {
                         subLine,
                         style: TextStyle(
                           fontSize: 10.5,
-                          color: Theme.of(context)
-                              .colorScheme
-                              .onSurfaceVariant,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                         overflow: TextOverflow.ellipsis,
                       ),

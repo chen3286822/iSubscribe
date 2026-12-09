@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'core/calendar/icloud_calendar_controller.dart';
 import 'core/providers/app_providers.dart';
 import 'core/theme/app_theme.dart';
 import 'features/analytics/analytics_screen.dart';
@@ -138,6 +139,8 @@ class ISubscribeApp extends ConsumerWidget {
     return MaterialApp.router(
       debugShowCheckedModeBanner: false,
       title: 'iSubscribe',
+      builder: (context, child) =>
+          _IcloudCalendarSyncHost(child: child ?? const SizedBox.shrink()),
       scrollBehavior: const _AppScrollBehavior(),
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
@@ -150,15 +153,54 @@ class ISubscribeApp extends ConsumerWidget {
   }
 }
 
+class _IcloudCalendarSyncHost extends ConsumerStatefulWidget {
+  const _IcloudCalendarSyncHost({required this.child});
+
+  final Widget child;
+
+  @override
+  ConsumerState<_IcloudCalendarSyncHost> createState() =>
+      _IcloudCalendarSyncHostState();
+}
+
+class _IcloudCalendarSyncHostState
+    extends ConsumerState<_IcloudCalendarSyncHost>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      ref.read(icloudCalendarProvider.notifier).syncIfEnabled();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.watch(icloudCalendarProvider);
+    return widget.child;
+  }
+}
+
 class _AppScrollBehavior extends MaterialScrollBehavior {
   const _AppScrollBehavior();
 
   @override
   Set<PointerDeviceKind> get dragDevices => const {
-        PointerDeviceKind.touch,
-        PointerDeviceKind.mouse,
-        PointerDeviceKind.trackpad,
-        PointerDeviceKind.stylus,
-        PointerDeviceKind.unknown,
-      };
+    PointerDeviceKind.touch,
+    PointerDeviceKind.mouse,
+    PointerDeviceKind.trackpad,
+    PointerDeviceKind.stylus,
+    PointerDeviceKind.unknown,
+  };
 }

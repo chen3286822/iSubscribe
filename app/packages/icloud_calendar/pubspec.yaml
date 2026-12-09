@@ -1,0 +1,22 @@
+name: icloud_calendar
+description: Writes billing events into a dedicated iCloud calendar on iOS and macOS.
+publish_to: 'none'
+version: 0.0.1
+
+environment:
+  sdk: ^3.14.2
+  flutter: '>=3.24.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      ios:
+        pluginClass: IcloudCalendarPlugin
+        sharedDarwinSource: true
+      macos:
+        pluginClass: IcloudCalendarPlugin
+        sharedDarwinSource: true

@@ -15,25 +15,28 @@ void main() {
     await db.close();
   });
 
-  test('seeds default categories, payment methods, settings, and fallback rates', () async {
-    final cats = await db.getAllNonDeletedCategories();
-    final methods = await db.getAllNonDeletedPaymentMethods();
-    final settings = await db.getOrCreateSettings();
-    final rates = await db.getUsdRatesMap();
+  test(
+    'seeds default categories, payment methods, settings, and fallback rates',
+    () async {
+      final cats = await db.getAllNonDeletedCategories();
+      final methods = await db.getAllNonDeletedPaymentMethods();
+      final settings = await db.getOrCreateSettings();
+      final rates = await db.getUsdRatesMap();
 
-    expect(cats.length, greaterThanOrEqualTo(10));
-    expect(cats.any((c) => c.id == 'cat-security'), isTrue);
-    expect(cats.any((c) => c.id == 'cat-tools'), isTrue);
-    expect(cats.any((c) => c.id == 'cat-dining'), isTrue);
-    expect(cats.any((c) => c.id == 'cat-fitness'), isTrue);
-    expect(cats.any((c) => c.id == 'cat-social'), isTrue);
-    expect(methods.length, greaterThanOrEqualTo(6));
-    expect(methods.any((m) => m.id == 'pm-apple-balance'), isTrue);
-    expect(methods.any((m) => m.id == 'pm-voucher'), isTrue);
-    expect(settings.baseCurrency, 'CNY');
-    expect(rates['USD'], 1.0);
-    expect(rates['CNY'], greaterThan(0));
-  });
+      expect(cats.length, greaterThanOrEqualTo(10));
+      expect(cats.any((c) => c.id == 'cat-security'), isTrue);
+      expect(cats.any((c) => c.id == 'cat-tools'), isTrue);
+      expect(cats.any((c) => c.id == 'cat-dining'), isTrue);
+      expect(cats.any((c) => c.id == 'cat-fitness'), isTrue);
+      expect(cats.any((c) => c.id == 'cat-social'), isTrue);
+      expect(methods.length, greaterThanOrEqualTo(6));
+      expect(methods.any((m) => m.id == 'pm-apple-balance'), isTrue);
+      expect(methods.any((m) => m.id == 'pm-voucher'), isTrue);
+      expect(settings.baseCurrency, 'CNY');
+      expect(rates['USD'], 1.0);
+      expect(rates['CNY'], greaterThan(0));
+    },
+  );
 
   test('supports initial promo snapshot and promotes renewalPrice on renewal payment', () async {
     final now = DateTime.now().millisecondsSinceEpoch;
@@ -54,8 +57,9 @@ void main() {
       ),
     );
 
-    final created = (await db.getAllNonDeletedSubscriptions())
-        .firstWhere((e) => e.id == 'sub-promo-1');
+    final created = (await db.getAllNonDeletedSubscriptions()).firstWhere(
+      (e) => e.id == 'sub-promo-1',
+    );
     await db.recordInitialPayment(created);
 
     var recs = await db.getAllNonDeletedBillingRecords();
@@ -68,8 +72,9 @@ void main() {
     expect(recs.length, 2);
     expect(recs.any((r) => r.amount == 199.0), isTrue);
 
-    final afterRenewal = (await db.getAllNonDeletedSubscriptions())
-        .firstWhere((e) => e.id == 'sub-promo-1');
+    final afterRenewal = (await db.getAllNonDeletedSubscriptions()).firstWhere(
+      (e) => e.id == 'sub-promo-1',
+    );
     expect(afterRenewal.price, 199.0);
     expect(afterRenewal.renewalPrice, isNull);
     expect(afterRenewal.nextBillingDate, '2028-11-28');
@@ -104,8 +109,9 @@ void main() {
     expect(records.first.amount, 20.0);
     expect(records.first.rateToBase, greaterThan(1.0));
 
-    final updatedSub = (await db.getAllNonDeletedSubscriptions())
-        .firstWhere((e) => e.id == 'sub-db-1');
+    final updatedSub = (await db.getAllNonDeletedSubscriptions()).firstWhere(
+      (e) => e.id == 'sub-db-1',
+    );
     expect(updatedSub.nextBillingDate, '2027-01-10');
 
     await db.softDeleteSubscription('sub-db-1');
@@ -153,8 +159,9 @@ void main() {
       ),
     );
 
-    final sub = (await db.getAllNonDeletedSubscriptions())
-        .firstWhere((e) => e.id == 'sub-txv-1');
+    final sub = (await db.getAllNonDeletedSubscriptions()).firstWhere(
+      (e) => e.id == 'sub-txv-1',
+    );
 
     // Renew SVIP +1 year via joint bundle (0 CNY or custom split price)
     final updated = await db.recordTierRenewal(
@@ -225,5 +232,53 @@ void main() {
     // User-customized name must not be overwritten.
     expect(byId['cat-shopping']?.name, '我的买买买');
     expect(byId['cat-shopping']?.sortOrder, 4);
+  });
+
+  test('merge moves billing history onto the kept subscription and tombstones the rest', () async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    Future<void> addSub(String id, String name) {
+      return db.upsertSubscription(
+        SubscriptionsCompanion.insert(
+          id: id,
+          name: name,
+          price: 20,
+          currency: const Value('USD'),
+          startDate: '2026-12-09',
+          createdAtMs: now,
+          updatedAtMs: now,
+        ),
+      );
+    }
+
+    await addSub('keep', 'GPT Plus');
+    await addSub('drop', 'gpt plus');
+    await db
+        .into(db.billingRecords)
+        .insert(
+          BillingRecordsCompanion.insert(
+            id: 'bill-1',
+            subscriptionId: 'drop',
+        billedDate: '2026-12-09',
+        amount: 20,
+        myShareAmount: 20,
+        currency: 'USD',
+            createdAtMs: now,
+            updatedAtMs: now,
+          ),
+        );
+
+    await db.mergeSubscriptions(keepId: 'keep', dropIds: ['drop', 'keep']);
+
+    final subs = await db.getAllNonDeletedSubscriptions();
+    expect(subs.map((sub) => sub.id), ['keep']);
+    final records = await db.getAllNonDeletedBillingRecords();
+    expect(records, hasLength(1));
+    expect(records.single.subscriptionId, 'keep');
+    expect(records.single.isDirty, isTrue);
+
+    final all = await db.getAllSubscriptionsIncludingDeleted();
+    final dropped = all.firstWhere((sub) => sub.id == 'drop');
+    expect(dropped.deletedAtMs, isNotNull);
+    expect(dropped.isDirty, isTrue);
   });
 }

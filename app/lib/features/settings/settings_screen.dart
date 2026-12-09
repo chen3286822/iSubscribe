@@ -4,12 +4,14 @@ import 'dart:io';
 import 'package:drift/drift.dart' show Value;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../core/calendar/icloud_calendar_controller.dart';
 import '../../core/database/app_database.dart';
 import '../../core/domain/currency_converter.dart';
 import '../../core/providers/app_providers.dart';
@@ -50,8 +52,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final syncState = ref.read(syncControllerProvider);
     _serverUrlCtrl.text = syncState.serverUrl;
     _webdavUrlCtrl.text = syncState.webdavUrl;
-    _webdavDirCtrl.text =
-        syncState.webdavDir.isEmpty ? 'iSubscribe' : syncState.webdavDir;
+    _webdavDirCtrl.text = syncState.webdavDir.isEmpty
+        ? 'iSubscribe'
+        : syncState.webdavDir;
     _webdavUserCtrl.text = syncState.webdavUsername;
     _webdavPassCtrl.text = syncState.webdavPassword;
   }
@@ -91,429 +94,581 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
           children: [
-          // 1. Data & Cloud Sync
-          _SectionTitle(l10n.syncSection),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  RadioGroup<SyncMode>(
-                    groupValue: syncState.mode,
-                    onChanged: (val) {
-                      if (val == SyncMode.localOnly) {
-                        ref
-                            .read(syncControllerProvider.notifier)
-                            .switchToLocalOnly();
-                      } else if (val != null) {
-                        ref
-                            .read(syncControllerProvider.notifier)
-                            .switchMode(val);
-                      }
-                    },
-                    child: Column(
-                      children: [
-                        RadioListTile<SyncMode>(
-                          contentPadding: EdgeInsets.zero,
-                          value: SyncMode.localOnly,
-                          title: Text(l10n.syncModeLocal),
-                          subtitle: Text(l10n.syncModeLocalDesc),
-                        ),
-                        const Divider(),
-                        RadioListTile<SyncMode>(
-                          contentPadding: EdgeInsets.zero,
-                          value: SyncMode.selfHosted,
-                          title: Text(l10n.syncModeNas),
-                          subtitle: Text(l10n.syncModeNasDesc),
-                        ),
-                        const Divider(),
-                        RadioListTile<SyncMode>(
-                          contentPadding: EdgeInsets.zero,
-                          value: SyncMode.webdav,
-                          title: Text(l10n.syncModeWebdav),
-                          subtitle: Text(l10n.syncModeWebdavDesc),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (syncState.mode == SyncMode.selfHosted) ...[
-                    const SizedBox(height: 12),
-                    if (syncState.isNasConnected)
-                      _buildConnectedNasPanel(context, l10n, syncState)
-                    else
-                      _buildNasLoginPanel(context, l10n),
-                  ],
-                  if (syncState.mode == SyncMode.webdav) ...[
-                    const SizedBox(height: 12),
-                    if (syncState.isWebdavConnected) ...[
-                      _buildConnectedWebdavPanel(context, l10n, syncState),
-                      const SizedBox(height: 10),
-                    ],
-                    _buildWebdavFormPanel(context, l10n),
-                  ],
-                  if (_statusMsg != null) ...[
-                    const SizedBox(height: 10),
-                    Text(
-                      _statusMsg!,
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        color: AppTheme.appleBlue,
+            // 1. Data & Cloud Sync
+            _SectionTitle(l10n.syncSection),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    RadioGroup<SyncMode>(
+                      groupValue: syncState.mode,
+                      onChanged: (val) {
+                        if (val == SyncMode.localOnly) {
+                          ref
+                              .read(syncControllerProvider.notifier)
+                              .switchToLocalOnly();
+                        } else if (val != null) {
+                          ref
+                              .read(syncControllerProvider.notifier)
+                              .switchMode(val);
+                        }
+                      },
+                      child: Column(
+                        children: [
+                          RadioListTile<SyncMode>(
+                            contentPadding: EdgeInsets.zero,
+                            value: SyncMode.localOnly,
+                            title: Text(l10n.syncModeLocal),
+                            subtitle: Text(l10n.syncModeLocalDesc),
+                          ),
+                          const Divider(),
+                          RadioListTile<SyncMode>(
+                            contentPadding: EdgeInsets.zero,
+                            value: SyncMode.selfHosted,
+                            title: Text(l10n.syncModeNas),
+                            subtitle: Text(l10n.syncModeNasDesc),
+                          ),
+                          const Divider(),
+                          RadioListTile<SyncMode>(
+                            contentPadding: EdgeInsets.zero,
+                            value: SyncMode.webdav,
+                            title: Text(l10n.syncModeWebdav),
+                            subtitle: Text(l10n.syncModeWebdavDesc),
+                          ),
+                        ],
                       ),
                     ),
+                    if (syncState.mode == SyncMode.selfHosted) ...[
+                      const SizedBox(height: 12),
+                      if (syncState.isNasConnected)
+                        _buildConnectedNasPanel(context, l10n, syncState)
+                      else
+                        _buildNasLoginPanel(context, l10n),
+                    ],
+                    if (syncState.mode == SyncMode.webdav) ...[
+                      const SizedBox(height: 12),
+                      if (syncState.isWebdavConnected) ...[
+                        _buildConnectedWebdavPanel(context, l10n, syncState),
+                        const SizedBox(height: 10),
+                      ],
+                      _buildWebdavFormPanel(context, l10n),
+                    ],
+                    if (_supportsIcloudCalendar) ...[
+                      const Divider(),
+                      _buildIcloudCalendarSwitch(context, l10n),
+                    ],
+                    if (_statusMsg != null) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        _statusMsg!,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          color: AppTheme.appleBlue,
+                        ),
+                      ),
+                    ],
                   ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 18),
+
+            // 1.5 Smart Import & Server Add-ons (Phase 2 & Phase 3)
+            _SectionTitle(l10n.smartIntegrationsSection),
+            Card(
+              child: Column(
+                children: [
+                  ListTile(
+                    leading: const Icon(CupertinoIcons.bell_circle),
+                    title: Text(l10n.nasNotifiersTitle),
+                    subtitle: Text(
+                      l10n.nasNotifiersDesc,
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    trailing: const Icon(
+                      CupertinoIcons.chevron_right,
+                      size: 16,
+                    ),
+                    onTap: () => context.push('/settings/notifiers'),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(CupertinoIcons.sparkles),
+                    title: Text(l10n.aiConfigTitle),
+                    subtitle: Text(
+                      l10n.aiConfigDesc,
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    trailing: const Icon(
+                      CupertinoIcons.chevron_right,
+                      size: 16,
+                    ),
+                    onTap: () => context.push('/settings/ai'),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(CupertinoIcons.mail),
+                    title: Text(l10n.imapScannerTitle),
+                    subtitle: Text(
+                      l10n.imapScannerDesc,
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    trailing: const Icon(
+                      CupertinoIcons.chevron_right,
+                      size: 16,
+                    ),
+                    onTap: () => context.push('/settings/imap'),
+                  ),
                 ],
               ),
             ),
-          ),
-          const SizedBox(height: 18),
+            const SizedBox(height: 18),
 
-          // 1.5 Smart Import & Server Add-ons (Phase 2 & Phase 3)
-          _SectionTitle(l10n.smartIntegrationsSection),
-          Card(
-            child: Column(
-              children: [
-                ListTile(
-                  leading: const Icon(CupertinoIcons.bell_circle),
-                  title: Text(l10n.nasNotifiersTitle),
-                  subtitle: Text(
-                    l10n.nasNotifiersDesc,
-                    style: const TextStyle(fontSize: 12),
-                  ),
-                  trailing: const Icon(CupertinoIcons.chevron_right, size: 16),
-                  onTap: () => context.push('/settings/notifiers'),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(CupertinoIcons.sparkles),
-                  title: Text(l10n.aiConfigTitle),
-                  subtitle: Text(
-                    l10n.aiConfigDesc,
-                    style: const TextStyle(fontSize: 12),
-                  ),
-                  trailing: const Icon(CupertinoIcons.chevron_right, size: 16),
-                  onTap: () => context.push('/settings/ai'),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(CupertinoIcons.mail),
-                  title: Text(l10n.imapScannerTitle),
-                  subtitle: Text(
-                    l10n.imapScannerDesc,
-                    style: const TextStyle(fontSize: 12),
-                  ),
-                  trailing: const Icon(CupertinoIcons.chevron_right, size: 16),
-                  onTap: () => context.push('/settings/imap'),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 18),
-
-          // 2. Currency, Budget & FX Rates
-          _SectionTitle(l10n.preferencesSection),
-          Card(
-            child: Column(
-              children: [
-                ListTile(
-                  title: Text(l10n.baseCurrency),
-                  trailing: DropdownButton<String>(
-                    value: settings?.baseCurrency ?? 'CNY',
-                    underline: const SizedBox.shrink(),
-                    icon: const Icon(CupertinoIcons.chevron_down, size: 16),
-                    selectedItemBuilder: (_) => CurrencyConverter
-                        .defaultFallbackUsdRates.keys
-                        .map(
-                          (c) => Align(
-                            alignment: AlignmentDirectional.centerEnd,
-                            child: CurrencyLabelRow(
-                              currency: c,
-                              languageCode: locale.languageCode,
+            // 2. Currency, Budget & FX Rates
+            _SectionTitle(l10n.preferencesSection),
+            Card(
+              child: Column(
+                children: [
+                  ListTile(
+                    title: Text(l10n.baseCurrency),
+                    trailing: DropdownButton<String>(
+                      value: settings?.baseCurrency ?? 'CNY',
+                      underline: const SizedBox.shrink(),
+                      icon: const Icon(CupertinoIcons.chevron_down, size: 16),
+                      selectedItemBuilder: (_) => CurrencyConverter
+                          .defaultFallbackUsdRates
+                          .keys
+                          .map(
+                            (c) => Align(
+                              alignment: AlignmentDirectional.centerEnd,
+                              child: CurrencyLabelRow(
+                                currency: c,
+                                languageCode: locale.languageCode,
+                              ),
                             ),
-                          ),
-                        )
-                        .toList(),
-                    items: CurrencyConverter.defaultFallbackUsdRates.keys
-                        .map(
-                          (c) => DropdownMenuItem(
-                            value: c,
-                            child: CurrencyLabelRow(
-                              currency: c,
-                              languageCode: locale.languageCode,
+                          )
+                          .toList(),
+                      items: CurrencyConverter.defaultFallbackUsdRates.keys
+                          .map(
+                            (c) => DropdownMenuItem(
+                              value: c,
+                              child: CurrencyLabelRow(
+                                currency: c,
+                                languageCode: locale.languageCode,
+                              ),
                             ),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (v) {
-                      if (v != null) {
-                        ref
-                            .read(appDatabaseProvider)
-                            .saveSettings(baseCurrency: v);
-                        ref
-                            .read(syncControllerProvider.notifier)
-                            .scheduleSyncAfterMutation();
-                      }
-                    },
-                  ),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  title: Text(l10n.monthlyBudget),
-                  trailing: Text(
-                    settings?.monthlyBudget != null
-                        ? '${CurrencyConverter.symbolFor(settings!.baseCurrency)}${settings.monthlyBudget!.toStringAsFixed(0)}'
-                        : '-',
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  onTap: () => _editBudgetDialog(context, l10n, settings),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  title: Text(l10n.refreshRates),
-                  trailing: const Icon(CupertinoIcons.refresh, size: 18),
-                  onTap: () async {
-                    final ok = await ref
-                        .read(syncControllerProvider.notifier)
-                        .refreshExchangeRatesOnline();
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            ok ? l10n.actionSuccess : l10n.syncErrorBadge,
-                          ),
-                        ),
-                      );
-                    }
-                  },
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  title: Text(l10n.customRatesTitle),
-                  trailing: const Icon(CupertinoIcons.chevron_right, size: 16),
-                  onTap: () => _editCustomRatesDialog(context, l10n, settings),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 18),
-
-          // 3. Categories & Payment Methods (2 separate entries)
-          _SectionTitle(l10n.categoriesAndPayments),
-          Card(
-            child: Column(
-              children: [
-                ListTile(
-                  leading: const Icon(CupertinoIcons.folder),
-                  title: Text(l10n.manageCategories),
-                  trailing: const Icon(CupertinoIcons.chevron_right, size: 16),
-                  onTap: () => _openCategoriesSheet(context, l10n),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(CupertinoIcons.creditcard),
-                  title: Text(l10n.managePaymentMethods),
-                  trailing: const Icon(CupertinoIcons.chevron_right, size: 16),
-                  onTap: () => _openPaymentMethodsSheet(context, l10n),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(CupertinoIcons.layers_alt),
-                  title: Text(l10n.presetSourcesTitle),
-                  subtitle: Text(
-                    l10n.presetSourcesDesc,
-                    style: const TextStyle(fontSize: 12),
-                  ),
-                  trailing: const Icon(CupertinoIcons.chevron_right, size: 16),
-                  onTap: () => context.push('/settings/presets'),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 18),
-
-          // 4. Backup, Import & Export
-          _SectionTitle(l10n.dataTransferSection),
-          Card(
-            child: Column(
-              children: [
-                ListTile(
-                  leading: const Icon(CupertinoIcons.share),
-                  title: Text(l10n.exportJson),
-                  onTap: () => _exportFile(isJson: true, l10n: l10n),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(CupertinoIcons.tray_arrow_down),
-                  title: Text(l10n.importJson),
-                  onTap: () => _importFile(isJson: true, l10n: l10n),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(CupertinoIcons.doc_plaintext),
-                  title: Text(l10n.exportCsv),
-                  onTap: () => _exportFile(isJson: false, l10n: l10n),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(CupertinoIcons.doc_on_clipboard),
-                  title: Text(l10n.importCsv),
-                  onTap: () => _importFile(isJson: false, l10n: l10n),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 18),
-
-          // 5. Privacy & Security
-          _SectionTitle(l10n.securitySection),
-          Card(
-            child: Column(
-              children: [
-                SwitchListTile(
-                  title: Text(l10n.privacyMaskTitle),
-                  value: security.privacyMasked,
-                  onChanged: (_) => ref
-                      .read(securityControllerProvider.notifier)
-                      .togglePrivacyMask(),
-                ),
-                const Divider(height: 1),
-                SwitchListTile(
-                  title: Text(l10n.appLockTitle),
-                  value: security.lockEnabled,
-                  onChanged: (on) async {
-                    if (on) {
-                      await _setupPinDialog(context, l10n);
-                    } else {
-                      await ref
-                          .read(securityControllerProvider.notifier)
-                          .setLock(enabled: false);
-                    }
-                  },
-                ),
-                const Divider(height: 1),
-                SwitchListTile(
-                  title: Text(l10n.autoFetchIconsTitle),
-                  subtitle: Text(l10n.autoFetchIconsSubtitle),
-                  value: autoFetchIcons,
-                  onChanged: (on) => ref
-                      .read(autoFetchIconsProvider.notifier)
-                      .setEnabled(on),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 18),
-
-          // 6. Appearance & Language
-          _SectionTitle(l10n.appearanceSection),
-          Card(
-            child: Column(
-              children: [
-                ListTile(
-                  title: Text(l10n.themeMode),
-                  trailing: DropdownButton<ThemeMode>(
-                    value: themeMode,
-                    underline: const SizedBox.shrink(),
-                    icon: const Icon(CupertinoIcons.chevron_down, size: 16),
-                    items: [
-                      DropdownMenuItem(
-                        value: ThemeMode.system,
-                        child: Text(l10n.themeSystem),
-                      ),
-                      DropdownMenuItem(
-                        value: ThemeMode.light,
-                        child: Text(l10n.themeLight),
-                      ),
-                      DropdownMenuItem(
-                        value: ThemeMode.dark,
-                        child: Text(l10n.themeDark),
-                      ),
-                    ],
-                    onChanged: (m) {
-                      if (m != null) {
-                        ref.read(themeModeProvider.notifier).setMode(m);
-                      }
-                    },
-                  ),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  title: Text(l10n.languageLabel),
-                  trailing: DropdownButton<String>(
-                    value: locale.languageCode,
-                    underline: const SizedBox.shrink(),
-                    icon: const Icon(CupertinoIcons.chevron_down, size: 16),
-                    items: [
-                      DropdownMenuItem(value: 'zh', child: Text(l10n.langZh)),
-                      DropdownMenuItem(value: 'en', child: Text(l10n.langEn)),
-                    ],
-                    onChanged: (code) {
-                      if (code != null) {
-                        ref
-                            .read(localeProvider.notifier)
-                            .setLocale(Locale(code));
-                      }
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 18),
-
-          // 7. About & Compliance
-          _SectionTitle(l10n.aboutSection),
-          Card(
-            child: Column(
-              children: [
-                ListTile(
-                  leading: const Icon(CupertinoIcons.shield),
-                  title: Text(l10n.privacyPolicyTitle),
-                  subtitle: Text(l10n.privacyPolicySubtitle),
-                  trailing: const Icon(CupertinoIcons.chevron_forward, size: 16),
-                  onTap: () => showDialog<void>(
-                    context: context,
-                    builder: (ctx) => AlertDialog(
-                      title: Text(l10n.privacyPolicyTitle),
-                      content: SingleChildScrollView(
-                        child: Text(l10n.privacyPolicyBody),
-                      ),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(ctx),
-                          child: Text(l10n.confirm),
-                        ),
-                      ],
+                          )
+                          .toList(),
+                      onChanged: (v) {
+                        if (v != null) {
+                          ref
+                              .read(appDatabaseProvider)
+                              .saveSettings(baseCurrency: v);
+                          ref
+                              .read(syncControllerProvider.notifier)
+                              .scheduleSyncAfterMutation();
+                        }
+                      },
                     ),
                   ),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(CupertinoIcons.doc_text),
-                  title: Text(l10n.openSourceLicensesTitle),
-                  subtitle: Text(l10n.openSourceLicensesSubtitle),
-                  trailing: const Icon(CupertinoIcons.chevron_forward, size: 16),
-                  onTap: () => showLicensePage(
-                    context: context,
-                    applicationName: 'iSubscribe',
-                    applicationVersion: '1.0.0',
-                    applicationLegalese:
-                        'GNU AGPL-3.0 · Dual-Licensed · Copyright © 2026 chen3286822',
+                  const Divider(height: 1),
+                  ListTile(
+                    title: Text(l10n.monthlyBudget),
+                    trailing: Text(
+                      settings?.monthlyBudget != null
+                          ? '${CurrencyConverter.symbolFor(settings!.baseCurrency)}${settings.monthlyBudget!.toStringAsFixed(0)}'
+                          : '-',
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    onTap: () => _editBudgetDialog(context, l10n, settings),
                   ),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(CupertinoIcons.globe),
-                  title: Text(l10n.fxAttributionTitle),
-                  subtitle: Text(l10n.fxAttributionSubtitle),
-                ),
-              ],
+                  const Divider(height: 1),
+                  ListTile(
+                    title: Text(l10n.refreshRates),
+                    trailing: const Icon(CupertinoIcons.refresh, size: 18),
+                    onTap: () async {
+                      final ok = await ref
+                          .read(syncControllerProvider.notifier)
+                          .refreshExchangeRatesOnline();
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              ok ? l10n.actionSuccess : l10n.syncErrorBadge,
+                            ),
+                          ),
+                        );
+                      }
+                    },
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    title: Text(l10n.customRatesTitle),
+                    trailing: const Icon(
+                      CupertinoIcons.chevron_right,
+                      size: 16,
+                    ),
+                    onTap: () =>
+                        _editCustomRatesDialog(context, l10n, settings),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+            const SizedBox(height: 18),
+
+            // 3. Categories & Payment Methods (2 separate entries)
+            _SectionTitle(l10n.categoriesAndPayments),
+            Card(
+              child: Column(
+                children: [
+                  ListTile(
+                    leading: const Icon(CupertinoIcons.folder),
+                    title: Text(l10n.manageCategories),
+                    trailing: const Icon(
+                      CupertinoIcons.chevron_right,
+                      size: 16,
+                    ),
+                    onTap: () => _openCategoriesSheet(context, l10n),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(CupertinoIcons.creditcard),
+                    title: Text(l10n.managePaymentMethods),
+                    trailing: const Icon(
+                      CupertinoIcons.chevron_right,
+                      size: 16,
+                    ),
+                    onTap: () => _openPaymentMethodsSheet(context, l10n),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(CupertinoIcons.layers_alt),
+                    title: Text(l10n.presetSourcesTitle),
+                    subtitle: Text(
+                      l10n.presetSourcesDesc,
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    trailing: const Icon(
+                      CupertinoIcons.chevron_right,
+                      size: 16,
+                    ),
+                    onTap: () => context.push('/settings/presets'),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
+
+            // 4. Backup, Import & Export
+            _SectionTitle(l10n.dataTransferSection),
+            Card(
+              child: Column(
+                children: [
+                  ListTile(
+                    leading: const Icon(CupertinoIcons.share),
+                    title: Text(l10n.exportJson),
+                    onTap: () => _exportFile(isJson: true, l10n: l10n),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(CupertinoIcons.tray_arrow_down),
+                    title: Text(l10n.importJson),
+                    onTap: () => _importFile(isJson: true, l10n: l10n),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(CupertinoIcons.doc_plaintext),
+                    title: Text(l10n.exportCsv),
+                    onTap: () => _exportFile(isJson: false, l10n: l10n),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(CupertinoIcons.doc_on_clipboard),
+                    title: Text(l10n.importCsv),
+                    onTap: () => _importFile(isJson: false, l10n: l10n),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
+
+            // 5. Privacy & Security
+            _SectionTitle(l10n.securitySection),
+            Card(
+              child: Column(
+                children: [
+                  SwitchListTile(
+                    title: Text(l10n.privacyMaskTitle),
+                    value: security.privacyMasked,
+                    onChanged: (_) => ref
+                        .read(securityControllerProvider.notifier)
+                        .togglePrivacyMask(),
+                  ),
+                  const Divider(height: 1),
+                  SwitchListTile(
+                    title: Text(l10n.appLockTitle),
+                    value: security.lockEnabled,
+                    onChanged: (on) async {
+                      if (on) {
+                        await _setupPinDialog(context, l10n);
+                      } else {
+                        await ref
+                            .read(securityControllerProvider.notifier)
+                            .setLock(enabled: false);
+                      }
+                    },
+                  ),
+                  const Divider(height: 1),
+                  SwitchListTile(
+                    title: Text(l10n.autoFetchIconsTitle),
+                    subtitle: Text(l10n.autoFetchIconsSubtitle),
+                    value: autoFetchIcons,
+                    onChanged: (on) => ref
+                        .read(autoFetchIconsProvider.notifier)
+                        .setEnabled(on),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
+
+            // 6. Appearance & Language
+            _SectionTitle(l10n.appearanceSection),
+            Card(
+              child: Column(
+                children: [
+                  ListTile(
+                    title: Text(l10n.themeMode),
+                    trailing: DropdownButton<ThemeMode>(
+                      value: themeMode,
+                      underline: const SizedBox.shrink(),
+                      icon: const Icon(CupertinoIcons.chevron_down, size: 16),
+                      items: [
+                        DropdownMenuItem(
+                          value: ThemeMode.system,
+                          child: Text(l10n.themeSystem),
+                        ),
+                        DropdownMenuItem(
+                          value: ThemeMode.light,
+                          child: Text(l10n.themeLight),
+                        ),
+                        DropdownMenuItem(
+                          value: ThemeMode.dark,
+                          child: Text(l10n.themeDark),
+                        ),
+                      ],
+                      onChanged: (m) {
+                        if (m != null) {
+                          ref.read(themeModeProvider.notifier).setMode(m);
+                        }
+                      },
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    title: Text(l10n.languageLabel),
+                    trailing: DropdownButton<String>(
+                      value: locale.languageCode,
+                      underline: const SizedBox.shrink(),
+                      icon: const Icon(CupertinoIcons.chevron_down, size: 16),
+                      items: [
+                        DropdownMenuItem(value: 'zh', child: Text(l10n.langZh)),
+                        DropdownMenuItem(value: 'en', child: Text(l10n.langEn)),
+                      ],
+                      onChanged: (code) {
+                        if (code != null) {
+                          ref
+                              .read(localeProvider.notifier)
+                              .setLocale(Locale(code));
+                        }
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
+
+            // 7. About & Compliance
+            _SectionTitle(l10n.aboutSection),
+            Card(
+              child: Column(
+                children: [
+                  ListTile(
+                    leading: const Icon(CupertinoIcons.shield),
+                    title: Text(l10n.privacyPolicyTitle),
+                    subtitle: Text(l10n.privacyPolicySubtitle),
+                    trailing: const Icon(
+                      CupertinoIcons.chevron_forward,
+                      size: 16,
+                    ),
+                    onTap: () => showDialog<void>(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        title: Text(l10n.privacyPolicyTitle),
+                        content: SingleChildScrollView(
+                          child: Text(l10n.privacyPolicyBody),
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(ctx),
+                            child: Text(l10n.confirm),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(CupertinoIcons.doc_text),
+                    title: Text(l10n.openSourceLicensesTitle),
+                    subtitle: Text(l10n.openSourceLicensesSubtitle),
+                    trailing: const Icon(
+                      CupertinoIcons.chevron_forward,
+                      size: 16,
+                    ),
+                    onTap: () => showLicensePage(
+                      context: context,
+                      applicationName: 'iSubscribe',
+                      applicationVersion: '1.0.0',
+                      applicationLegalese: 'GNU AGPL-3.0 · Dual-Licensed · Copyright © 2026 chen3286822',
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(CupertinoIcons.globe),
+                    title: Text(l10n.fxAttributionTitle),
+                    subtitle: Text(l10n.fxAttributionSubtitle),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
+  }
+
+  bool get _supportsIcloudCalendar {
+    if (kIsWeb) return false;
+    return Platform.isIOS || Platform.isMacOS;
+  }
+
+  Widget _buildIcloudCalendarSwitch(
+    BuildContext context,
+    AppLocalizations l10n,
+  ) {
+    final cal = ref.watch(icloudCalendarProvider);
+    final error = cal.errorCode == null
+        ? null
+        : _icloudCalendarError(l10n, cal.errorCode!);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Row(
+            children: [
+              Expanded(child: Text(l10n.icloudCalendarTitle)),
+              if (cal.busy)
+                const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+            ],
+          ),
+          subtitle: Text(l10n.icloudCalendarSubtitle),
+          value: cal.enabled,
+          onChanged: (!cal.loaded || cal.busy)
+              ? null
+              : (on) async {
+                  final notifier = ref.read(icloudCalendarProvider.notifier);
+                  if (on) {
+                    await notifier.enable();
+                  } else {
+                    final confirmed = await _confirmRemoveIcloudCalendar(
+                      context,
+                      l10n,
+                    );
+                    if (!confirmed || !context.mounted) return;
+                    await notifier.disable();
+                  }
+                },
+        ),
+        if (error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              error,
+              style: const TextStyle(
+                fontSize: 12.5,
+                color: AppTheme.appleOrange,
+              ),
+            ),
+          ),
+        if (cal.enabled) ...[
+          if (cal.lastSyncedAtMs != null)
+            Text(
+              l10n.icloudCalendarSyncedAt(
+                _formatSyncTimestamp(cal.lastSyncedAtMs!),
+              ),
+              style: TextStyle(
+                fontSize: 12,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          TextButton.icon(
+            onPressed: cal.busy
+                ? null
+                : () =>
+                      ref.read(icloudCalendarProvider.notifier).syncIfEnabled(),
+            icon: const Icon(CupertinoIcons.refresh, size: 15),
+            label: Text(l10n.icloudCalendarSyncNow),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Future<bool> _confirmRemoveIcloudCalendar(
+    BuildContext context,
+    AppLocalizations l10n,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.icloudCalendarRemoveTitle),
+        content: Text(l10n.icloudCalendarRemoveBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(l10n.confirm),
+          ),
+        ],
+      ),
+    );
+    return confirmed == true;
+  }
+
+  String _icloudCalendarError(AppLocalizations l10n, String code) {
+    switch (code) {
+      case 'permissionDenied':
+        return l10n.icloudCalendarErrorPermission;
+      case 'noIcloud':
+        return l10n.icloudCalendarErrorNoIcloud;
+      case 'unsupported':
+        return l10n.icloudCalendarErrorUnsupported;
+      default:
+        return l10n.icloudCalendarErrorFailed;
+    }
   }
 
   Widget _buildConnectedNasPanel(
@@ -821,9 +976,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 Navigator.pop(ctx);
               }
               if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(l10n.copiedToClipboard)),
-                );
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(SnackBar(content: Text(l10n.copiedToClipboard)));
               }
             },
             child: Text(l10n.copyLink),
@@ -894,8 +1049,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         TextField(
           controller: _emailCtrl,
           decoration: InputDecoration(
-            labelText:
-                _isRegisterTab ? l10n.emailLabel : l10n.usernameOrEmail,
+            labelText: _isRegisterTab ? l10n.emailLabel : l10n.usernameOrEmail,
           ),
         ),
         const SizedBox(height: 10),
@@ -1008,8 +1162,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
               const SizedBox(width: 10),
               OutlinedButton(
-                onPressed: () =>
-                    ref.read(syncControllerProvider.notifier).disconnectWebDav(),
+                onPressed: () => ref
+                    .read(syncControllerProvider.notifier)
+                    .disconnectWebDav(),
                 child: Text(l10n.webdavDisconnect),
               ),
             ],
@@ -1019,10 +1174,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
-  Widget _buildWebdavFormPanel(
-    BuildContext context,
-    AppLocalizations l10n,
-  ) {
+  Widget _buildWebdavFormPanel(BuildContext context, AppLocalizations l10n) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1077,8 +1229,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       if (mounted) {
                         setState(() {
                           _busy = false;
-                          _statusMsg =
-                              res.ok ? l10n.actionSuccess : 'Error: ${res.message}';
+                          _statusMsg = res.ok
+                              ? l10n.actionSuccess
+                              : 'Error: ${res.message}';
                         });
                       }
                     },
@@ -1152,7 +1305,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
     if (ok == true) {
       final parsed = double.tryParse(ctrl.text.trim());
-      await ref.read(appDatabaseProvider).saveSettings(
+      await ref
+          .read(appDatabaseProvider)
+          .saveSettings(
             monthlyBudget: parsed,
             clearBudget: parsed == null || parsed <= 0,
           );
@@ -1196,8 +1351,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             const SizedBox(height: 8),
             TextField(
               controller: rateCtrl,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               decoration: const InputDecoration(labelText: 'Rate'),
             ),
           ],
@@ -1223,9 +1379,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         } else {
           map[code] = val;
         }
-        await ref.read(appDatabaseProvider).saveSettings(
-              customRatesJson: jsonEncode(map),
-            );
+        await ref
+            .read(appDatabaseProvider)
+            .saveSettings(customRatesJson: jsonEncode(map));
         ref.read(syncControllerProvider.notifier).scheduleSyncAfterMutation();
       }
     }
@@ -1252,9 +1408,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               children: [
                 Text(
                   l10n.manageCategories,
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleMedium
+                  style: Theme.of(context).textTheme.titleMedium
                       ?.copyWith(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 12),
@@ -1263,8 +1417,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     Expanded(
                       child: TextField(
                         controller: nameCtrl,
-                        decoration:
-                            InputDecoration(labelText: l10n.categoryLabel),
+                        decoration: InputDecoration(
+                          labelText: l10n.categoryLabel,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -1337,7 +1492,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           builder: (ctx, sheetRef, _) {
             final methods =
                 sheetRef.watch(paymentMethodsStreamProvider).asData?.value ??
-                    [];
+                [];
             return DraggableScrollableSheet(
               expand: false,
               initialChildSize: 0.72,
@@ -1347,9 +1502,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 children: [
                   Text(
                     l10n.managePaymentMethods,
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
+                    style: Theme.of(context).textTheme.titleMedium
                         ?.copyWith(fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 12),
@@ -1398,18 +1551,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               value: 'apple_pay',
                               child: Text('Apple Pay'),
                             ),
-                            DropdownMenuItem(
-                              value: 'card',
-                              child: Text('银行卡'),
-                            ),
+                            DropdownMenuItem(value: 'card', child: Text('银行卡')),
                             DropdownMenuItem(
                               value: 'paypal',
                               child: Text('PayPal'),
                             ),
-                            DropdownMenuItem(
-                              value: 'other',
-                              child: Text('其他'),
-                            ),
+                            DropdownMenuItem(value: 'other', child: Text('其他')),
                           ],
                           onChanged: (v) {
                             if (v != null) setSheetState(() => pmType = v);
@@ -1518,7 +1665,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     ref.read(syncControllerProvider.notifier).scheduleSyncAfterMutation();
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${l10n.actionSuccess} (${l10n.itemsCount(count)})')),
+        SnackBar(
+          content: Text('${l10n.actionSuccess} (${l10n.itemsCount(count)})'),
+        ),
       );
     }
   }
@@ -1570,9 +1719,9 @@ class _SectionTitle extends StatelessWidget {
       child: Text(
         text,
         style: Theme.of(context).textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w700,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
+          fontWeight: FontWeight.w700,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
       ),
     );
   }
